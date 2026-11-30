@@ -90,21 +90,24 @@ its ceiling, measure the degree with the lab rather than trusting a formula.
 
 Evaluation noise is not a property of the parameters alone; it is proportional
 to the series' **coefficient 1-norm**, Σ|cₖ| in the Chebyshev basis (each
-|Tₖ| ≤ 1, so the norm bounds the output and the noise alike). Measured at
-degree 27, scaling 45, ring 2^14, OpenFHE's interpolation coefficients:
+|Tₖ| ≤ 1, so the norm bounds the output and the noise alike). The norm counts
+the weights the series applies, so c₀ enters as |c₀|/2; `cheb_fit.py` and
+`fhe-cheb-lab` report it the same way. Measured at degree 27, scaling 45, ring
+2^14, OpenFHE's interpolation coefficients:
 
 | function and domain | Σ\|cₖ\| | evaluation noise | noise ÷ norm |
 |---|---|---|---|
-| sigmoid [−8, 8] | 1.9 | 3.4e−9 | 1.8e−9 |
-| tanh [−8, 8] | 2.3 | 6.7e−9 | 2.9e−9 |
-| GELU [−6, 6] | 8.7 | 7.7e−9 | 0.9e−9 |
-| exp [−1, 1] | 4.0 | 1.6e−8 | 4.0e−9 |
-| exp [−4, 4] | 66 | 3.0e−7 | 4.6e−9 |
-| exp [−8, 8] | 3,410 | 1.4e−5 | 4.2e−9 |
-| exp [−8, 8] with the output divided by e⁸ | 1.1 | 5.6e−9 | 4.9e−9 |
+| sigmoid [−8, 8] | 1.42 | 3.7e−9 | 2.6e−9 |
+| tanh [−8, 8] | 2.28 | 7.0e−9 | 3.1e−9 |
+| GELU [−6, 6] | 6.77 | 9.1e−9 | 1.3e−9 |
+| exp [−1, 1] | 2.72 | 1.7e−8 | 6.3e−9 |
+| exp [−4, 4] | 54.6 | 2.8e−7 | 5.1e−9 |
+| exp [−8, 8] | 2,980 | 1.2e−5 | 4.0e−9 |
+| exp [−8, 8] with the output divided by e⁸ | 1.00 | 6.4e−9 | 6.4e−9 |
 
-The last column is constant to within a factor of a few: **noise ≈ (a floor set
-by scaling and ring) × Σ|cₖ|**. Three consequences:
+The norm spans more than three orders of magnitude and the last column stays
+within a factor of five: **noise ≈ (a floor set by scaling and ring) × Σ|cₖ|**.
+Three consequences:
 
 - The norm is a property of the **function on the domain**, not of the fitting
   method: at the same degree, interpolation, least squares, weighted and
@@ -117,9 +120,9 @@ by scaling and ring) × Σ|cₖ|**. Three consequences:
   above) and apply the scale in cleartext or in the next plaintext operand;
   this is the Stage 5 "emit normalized outputs" rule applied to every
   approximation, and it is free.
-- A norm that is enormous (exp over a wide domain gives Σ|cₖ| ≈ 2^12 at
-  [−8, 8] and 2^39 at degree 45) is a sign the domain is wrong for the
-  function, not a parameter problem.
+- A norm that is enormous (exp over [−8, 8] gives Σ|cₖ| ≈ 2^11.5, which is
+  just e⁸, the function's value at the edge) is a sign the domain or the
+  output scale is wrong for the function, not a parameter problem.
 
 ## What to approximate
 
