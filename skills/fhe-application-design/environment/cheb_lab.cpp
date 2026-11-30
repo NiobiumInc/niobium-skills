@@ -159,12 +159,32 @@ int main(int argc, char** argv) {
     bool haveF = false;
     std::vector<double> coeffs;
     if (spec.rfind("coeffs:", 0) == 0) {
-        coeffs = ReadDoubles(spec.substr(7));
+        // coeffs:FILE or coeffs:FILE:func. A preset name after the LAST colon
+        // lets the lab score bias too (coeffs:fit.txt:sigmoid); the file path
+        // is everything between, so a path may itself contain colons.
+        std::string path = spec.substr(7);
+        size_t p2        = path.rfind(':');
+        if (p2 != std::string::npos && presets.count(path.substr(p2 + 1))) {
+            f     = presets[path.substr(p2 + 1)];
+            haveF = true;
+            path  = path.substr(0, p2);
+        }
+        try {
+            coeffs = ReadDoubles(path);
+        }
+        catch (const std::exception& ex) {
+            std::cerr << ex.what() << "  (usage: coeffs:FILE or coeffs:FILE:func, func one of the presets)"
+                      << std::endl;
+            return 2;
+        }
+        if (coeffs.size() < 2) {
+            std::cerr << "no coefficients read from " << path << std::endl;
+            return 2;
+        }
         if (coeffs.size() != degree + 1)
             std::cerr << "   note: " << coeffs.size() << " coefficients read; using their degree "
                       << coeffs.size() - 1 << " in place of " << degree << std::endl;
         degree = coeffs.size() - 1;
-        // a preset name after a second colon lets the lab score bias too: coeffs:FILE:sigmoid
     }
     else {
         auto it = presets.find(spec);
@@ -176,23 +196,29 @@ int main(int argc, char** argv) {
         haveF  = true;
         coeffs = EvalChebyshevCoefficients(f, a, b, degree);  // OpenFHE's own interpolation
     }
-    {
-        // coeffs:FILE:func form
-        size_t p2 = spec.find(':', 7);
-        if (spec.rfind("coeffs:", 0) == 0 && p2 != std::string::npos) {
-            auto it = presets.find(spec.substr(p2 + 1));
-            if (it != presets.end()) {
-                f     = it->second;
-                haveF = true;
-            }
-        }
-    }
+    // Norms of the weights the series actually applies: c0 enters as c0/2
+    // (the EvalChebyshevSeries convention), the same accounting cheb_fit.py uses.
     double norm1 = 0, normMax = 0;
-    for (double c : coeffs) {
-        norm1 += std::fabs(c);
-        normMax = std::max(normMax, std::fabs(c));
+    for (size_t k = 0; k < coeffs.size(); ++k) {
+        double w = std::fabs(coeffs[k]) * (k == 0 ? 0.5 : 1.0);
+        norm1 += w;
+        normMax = std::max(normMax, w);
     }
-    const uint32_t depthSeries = static_cast<uint32_t>(std::ceil(std::log2(degree + 1.0))) + 1;
+    // Levels a degree-d series consumes, from the measured Paterson-Stockmeyer
+    // table (5->4, 13->5, 27->6, 59->7, 119->8, 247->9, ...), the same table
+    // cheb_fit.py charges; the textbook ceil(log2(d+1))+1 is one short just
+    // above each entry.
+    auto tableDepth = [](uint32_t d) {
+        static const uint32_t table[] = {5, 13, 27, 59, 119, 247, 495, 1007, 2031};
+        uint32_t lv = 4;
+        for (uint32_t top : table) {
+            if (d <= top)
+                return lv;
+            ++lv;
+        }
+        return lv + static_cast<uint32_t>(std::ceil(std::log2((d + 1.0) / 2032.0)));
+    };
+    const uint32_t depthSeries = tableDepth(degree);
     const uint32_t depth       = depthIn ? depthIn : depthSeries + 1;
 
     std::cout << "== fhe-cheb-lab: " << spec << " on [" << a << ", " << b << "]  degree " << degree
@@ -255,7 +281,7 @@ int main(int argc, char** argv) {
             const int64_t usedEff = (static_cast<int64_t>(out->GetLevel()) + out->GetNoiseScaleDeg() - 1) -
                                     (static_cast<int64_t>(ct->GetLevel()) + ct->GetNoiseScaleDeg() - 1);
             std::cout << "   " << label << " @ scaling " << sc << ": levels used " << usedEff << " of " << depth
-                      << " (charged " << depthSeries << ")"
+                      << " (table " << depthSeries << ")"
                       << ", " << std::fixed << std::setprecision(2)
                       << std::chrono::duration<double>(t1 - t0).count() << " s" << std::endl;
             std::cout << std::scientific << std::setprecision(2);
