@@ -209,11 +209,16 @@ bootstrapping sine (Lee, Lee, Lee, Kim and No, ePrint 2020/552); the tool's
 Two tools, one contract (the fit tool needs only numpy; on a machine without
 it, run it in the FHE-dev image: `docker run --rm -v "$PWD":/w -w /w
 ghcr.io/niobiuminc/fhe-dev:latest python3 -I <skill>/scripts/cheb_fit.py …`).
-`cheb_fit.py --emit METHOD --json fit.json --twin twin.py` writes the coefficients for the circuit (one number per line for the
-C++ side, or the JSON) and a numpy evaluator for the twin; `fhe-cheb-lab
-coeffs:fit.txt:sigmoid a b d` then measures that exact series under
-encryption. The twin never evaluates the true function in place of the
-polynomial (the Stage 3 trap) because it evaluates the emitted series.
+`cheb_fit.py --emit METHOD --coeffs fit.txt --twin twin.py --json fit.json`
+writes the chosen series three ways: `fit.txt`, one coefficient per line, for
+the C++ server and the lab; a numpy evaluator for the twin; and the JSON with
+every method's coefficients and metrics. `fhe-cheb-lab coeffs:fit.txt:sigmoid
+a b d` then measures that exact series under encryption (the preset name after
+the last colon lets it score bias as well as noise). The twin never evaluates
+the true function in place of the polynomial (the Stage 3 trap) because it
+evaluates the emitted series. The contract is checked end to end: the tool's
+reported max error for a minimax sigmoid at degree 27 (8.84e−6) is the bias
+the lab measures on the same file.
 
 ## Non-smooth targets
 

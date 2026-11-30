@@ -893,6 +893,17 @@ def run(args):
                 sys.exit("error: --emit %r is not among the fitted methods" % emit)
             write_twin(args.twin, func_name, emit, results[emit]["coeffs"], a, b, degree)
         print("- wrote %s (%s)" % (args.twin, emit))
+
+    if args.coeffs:
+        emit = args.emit or ("interp" if "interp" in results else methods[0])
+        if emit not in results:
+            sys.exit("error: --coeffs needs --emit to name a fitted single-series method "
+                     "(interp/ls/wls/minimax), not %r" % emit)
+        with open(args.coeffs, "w") as fh:
+            for c in results[emit]["coeffs"]:
+                fh.write("%r\n" % float(c))
+        print("- wrote %s (%s, %d coefficients, c0 stored at 2x: series = c0/2 + sum c_k T_k)"
+              % (args.coeffs, emit, len(results[emit]["coeffs"])))
     return rows, results
 
 
@@ -1029,6 +1040,9 @@ def build_parser():
                    help="Lawson duality gap at which the exchange polish takes over (default 1e-2)")
     p.add_argument("--json", metavar="OUT.json", help="write coefficients and metrics")
     p.add_argument("--twin", metavar="OUT.py", help="write a numpy evaluation snippet")
+    p.add_argument("--coeffs", metavar="OUT.txt",
+                   help="write the --emit method's coefficients one per line (OpenFHE convention): the "
+                        "file fhe-cheb-lab reads as coeffs:OUT.txt:FUNC and a C++ server can load directly")
     p.add_argument("--emit", help="method whose series --twin emits (interp/ls/wls/minimax, "
                                   "or composite:K); default interp")
     p.add_argument("--selftest", action="store_true", help="run the self tests and exit")
