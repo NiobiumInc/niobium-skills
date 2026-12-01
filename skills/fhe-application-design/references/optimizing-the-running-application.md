@@ -61,7 +61,7 @@ is a multiple of that:
 | fresh ciphertext, depth d | (d + 1) MiB | depth 12 → 13 MiB; depth 25 → 26 MiB |
 | ciphertext at 1 limb | 1 MiB | the floor for anything decryptable |
 | public key | (d + 1) MiB | same shape as a fresh ciphertext |
-| one evaluation key (relin or one rotation) | ≈ dnum × (d + 1) MiB | dnum 3, depth 12 → ≈ 40 MiB |
+| one evaluation key (relin or one rotation) | ≈ dnum × (d + 1 + p) MiB, p = special primes (Stage 6's logQP formula) | dnum 3, depth 12 → 3 × (13 + 4) = 51 MiB, as measured; leaving out p reads ~25% low |
 | bootstrapping keys | many rotation keys | commonly hundreds of MiB to GiB; the dominant server-side key cost |
 | the plaintext behind one full ciphertext | 32,768 × 8 B = 256 KiB | what a 13 MiB input actually carries |
 
@@ -82,7 +82,10 @@ constraint, or when keys rotate often (Stage 1 question 3).
 Already the rule from Stage 6, restated because it is the cheapest win: generate
 rotation keys for exactly the rotation amounts the circuit performs, not for
 every power of two. A column-major linear layer needs none. Confirm by reading
-the key list `keygen` writes against the rotations the server calls.
+the key list `keygen` writes against the rotations the server calls. (The
+opposite move, deliberately routing many rotation amounts through a small set
+such as the powers of two, is A6. What A1 rules out is generating keys that
+nothing uses.)
 
 ### A2. Seed-expanded evaluation keys
 
@@ -366,6 +369,167 @@ best match, score and verified count against the native client on three
 queries at two corpus scales (10k rows on CPU, 262k rows on CUDA), plus the
 sibling repository's `tests/test_seeded_keys.cpp`, which checks rebuilt whole
 and trimmed keys against the library's own at N = 4096.
+
+### A6. A smaller rotation key set, paid for in extra rotations
+
+A1 drops keys nothing uses. This one drops keys the circuit *does* use.
+Rotations compose: rotating by a and then by b is rotating by a + b, modulo the
+slot count. So the client can generate keys for a small **key set**, and the
+server makes every other shift as a short chain of rotations by keys in the
+set. Each key left out saves one key's worth of setup upload, client
+key-generation time and memory, and **server key memory**. Each use of a shift
+that lost its key costs one or more extra rotations at run time. Nothing new is
+needed from OpenFHE, niobium-client or the Fog trace: the keys are ordinary
+rotation keys and the chains are ordinary `EvalRotate` calls.
+
+**The trade, written down.** Four inputs, all measurable:
+
+- **The rotation profile.** Every rotation amount k the server performs, with
+  c_k, the number of times it runs per server run. Loops count; hoisted and
+  plain rotations count together; bootstrapping's internal rotations do not
+  (see pitfall 6). Amounts are taken modulo the slot count S.
+- **s**, the size of one rotation key: measured (rotation-key file size ÷ number
+  of keys) or from the sizing model above, special primes included.
+- **t_rot**, the time of one rotation at the application's parameters: the
+  baseline run's rotation time ÷ its rotation count.
+- **The budget**, from the deployment: a ceiling on the setup upload, in bytes
+  or in seconds at the client's link speed (bytes × 8 ÷ bits per second), and
+  the Stage 0 device-memory envelope the server's keys must fit in.
+
+For a key set K, let h_K(k) be the fewest rotations by amounts in K that add up
+to k modulo S (a breadth-first search over the shifts 0 … S − 1 with K as the
+steps; it has no answer if K cannot reach k, and then K is not a valid set).
+Then:
+
+- rotation-key upload = |K| × s
+- extra rotations per run = Σ_k c_k × (h_K(k) − 1)
+- added server time per run ≈ extra rotations × t_rot, plus lost hoisting
+  (pitfall 4)
+
+and the choice is **the key set with the fewest extra rotations whose |K| × s
+fits the budget**. One key per amount (the A1 set) has no extra rotations and
+the largest upload; every other set is a point on the curve between it and a
+minimal set. Write the planner as a short script in the application's
+`design/` directory next to the slot-level simulation, so the plan is
+reproducible and the server reads the plan from the same export as the
+diagonals.
+
+**Candidate key sets.** Tabulate these for the profile, with keys, upload and
+extra rotations per run, and choose from the table:
+
+| key set | keys | rotations per use of k |
+|---|---|---|
+| one per amount (A1) | every amount used | 1 |
+| drop the rare amounts | drop the keys for amounts used once or twice per run that are the sum of two kept keys | 2 for a dropped amount, 1 otherwise |
+| powers of two | 1, 2, 4, …, S/2, only those some amount needs | one per 1-bit of k mod S |
+| signed powers of two | ±2^i, from each amount's fewest-term signed binary form (non-adjacent form: 7 = 8 − 1) | usually fewer than powers of two, sometimes more keys |
+| powers of two plus the circuit's backward shifts | powers of two, plus the few negative amounts the circuit uses often | 1 for those, bits for the rest |
+| mixed | a key for each heavily used amount, a small set for the rest | extra rotations only on the rarely used amounts |
+
+**Plan the rotation program, not the amounts.** The table above prices each use
+of an amount on its own, which overstates the cost. Three rewrites of the
+circuit's rotation program, all from the skin-lesion app below, turn most extra
+hops into rotations the circuit was going to make anyway:
+
+1. **Baby steps from each other.** A BSGS (baby-step/giant-step) layer shifts
+   its input by every baby-step amount. Make each shift from an already-made
+   shift that is one key away (breadth-first from the set of shifts made so
+   far), so shared prefixes are made once. Shifts made directly from the layer
+   input stay hoisted.
+2. **Giant steps in Horner form.** The giant-step sum y = Σ_j rot(S_j, g_j)
+   (S_j is giant step j's partial sum) can run from the largest g down:
+   acc = rot(acc, g_j − g_(j−1)) + S_(j−1), then one rotation by the smallest g.
+   Evenly spaced giant steps then need **one key** (the gap) and still one
+   rotation each.
+3. **Chains for evenly spaced shifts.** Rotations of one ciphertext by −d, −2d,
+   −3d, … become a chain of −d rotations, each made from the previous one.
+
+Price the profile after these rewrites. The skin-lesion app's first estimate,
+made per amount, was 2–5× more rotations. The measured cost of the planned
+program was 6% more.
+
+**The evidence: the skin-lesion screening app** (niobium-client
+`examples/skin_cancer_screening`: CKKS at N = 2^16, depth 16, dnum 1, 32.5 MB
+per rotation key, OpenFHE on one CPU core). Its BSGS convolutions used 125
+distinct rotation amounts. With the three rewrites, the measured runs:
+
+| key set | keys | rotation keys | rotations / run | server run | server peak memory |
+|---|---|---|---|---|---|
+| one per amount (original) | 125 | 4.06 GB | 374 | 74.7 s | 4.65 GiB |
+| ± powers of two | 22 | 0.72 GB | 378 | 77.9 s | 1.53 GiB |
+| **powers of two, −1, −4 (chosen)** | **17** | **0.55 GB** | **395** | **80.7 s** | **1.45 GiB** |
+| powers of two only | 15 | 0.49 GB | 521 (planned, not run) | ~88 s (estimated) | — |
+
+So 7.4× less rotation-key material for 21 more rotations (+6%) and 6 s more
+server time (+8%), with client key generation down from 12.0 s to 2.3 s and the
+server's peak memory down by two thirds. Fidelity was unchanged: maximum score
+difference 3.0 × 10⁻⁷, no decision changed, and `--sim-full` replayed
+bit-identically. The last row is the lesson about key choice: powers of two
+alone cost 126 more rotations than adding two keys, −1 and −4, aimed at the
+circuit's backward shifts (a −4j scatter in the head, and shifts such as
+31 = 32 − 1).
+
+Seven pitfalls:
+
+1. **Count, don't read the source.** Most applications compute their rotation
+   amounts at run time, and the counts are never in the source. The Stage 7
+   slot-level simulation already replays the exact rotation program: count
+   every `np.roll` there, keyed by amount modulo S. That is the profile, exact,
+   at design time, before any C++.
+2. **Reduce amounts modulo S, and generate the amount the code passes.** k,
+   k + S and k − S are the same rotation; a multiple of S is no rotation and
+   needs no key. With sparse packing (fewer slots than N/2) OpenFHE repeats
+   the values across the ring, so composing modulo S still holds, but k and
+   k + S are then **different keys**. Merge the aliases in the code, and
+   generate the key for the amount the server actually passes.
+3. **The plan and the key set are one versioned thing.** The server follows a
+   recipe per amount, and the client generates exactly the keys the recipes
+   use. Write both from the same export, and have the client record which
+   amounts its keys cover, so a model change that changes the set regenerates
+   the keys (the skin-lesion client does this). A missing key throws at run
+   time. A recipe whose steps do not add up to k gives a wrong shift with no
+   error, so check every recipe against `np.roll` in the slot-level simulation.
+4. **Chains give up hoisting.** A chain's later hops rotate the previous hop's
+   output, so they cannot share the input's hoisted decomposition. Keep the
+   shifts made directly from a layer input hoisted and price the rest at full
+   cost. The skin-lesion app estimated that hoisting saves about 15% on those
+   baby steps, and chaining gives that up.
+5. **Each extra rotation is a key switch.** It uses no level but adds a little
+   noise. It was invisible in the skin-lesion app; a noise-marginal design
+   re-runs the Stage 6 decode-safety arithmetic.
+6. **Bootstrapping keys are separate.** `EvalBootstrapKeyGen` makes its own
+   rotation keys from the level budget, and this entry does not touch them;
+   the {3,3} level budget and A4 do. Not yet measured: whether some of the
+   application's amounts are already among the bootstrapping keys.
+7. **Plan the set before trimming keys (A5).** A key that any use applies to a
+   wide ciphertext cannot be trimmed, and a smaller set shares each key across
+   more uses. Choose K first, then trim the keys whose every use is late.
+
+- **Saves:** setup upload, client key-generation time and memory, and server
+  key memory, all in proportion to |K|. Large when the circuit uses many
+  amounts (BSGS matmuls, convolutions); nothing when it uses few
+  (rotate-and-sum over the powers of two is already a minimal set) or none
+  (column-major layers).
+- **Costs:** Σ c_k (h_K(k) − 1) rotations per run, each a key switch, so server
+  time on every request; the hoisting given up on chained hops; a rotation
+  plan the server follows that has to stay in step with the client's keys.
+- **Needs:** nothing from the SDK. A planner script, the server following its
+  recipes, `keygen` generating the plan's set, and the rotation profile from
+  the slot-level simulation.
+- **Security:** unchanged; the same kind of key, fewer of them.
+- **Re-validate:** the slot-level simulation replaying the planned program
+  must still reproduce the twin bit-exactly; then the normal gate. Record
+  rotations per run and server time in the ledger, since this row spends
+  them.
+
+**Against A4.** Both cut how many keys the client sends. A4 adds no rotations
+per request but needs a build, adds derivation noise, and leaves server key
+memory unchanged. A6 needs no build and shrinks server memory too, but costs
+server time on every request. In candidate-table option (b) A6 falls under
+rule 3: it buys setup transfer with server time, so it is applied only if the
+user said server time does not bind; otherwise present it with its measured
+cost. When a few amounts carry most of the uses and many others are used once,
+the mixed set is nearly free and worth presenting either way.
 
 ## B. Shrinking the per-request upload
 
@@ -669,6 +833,7 @@ heading of its own. One row each:
 | B2 depleted inputs | upload / request | 9 MiB × 15 | 2 MiB × 15 | +15 bootstraps/request, +1.2 GiB boot keys at server | twin re-derived with refresh noise; same bar | rejected: server did not already bootstrap, key cost > saving |
 | A2 seed-expanded keys | setup transfer | 640 MiB | — | needs seeded serialization | not available in installed SDK | deferred |
 | A5 level-trimmed gather keys | setup transfer | 4 × 42 MB | 4 × 5 MB | server audits trim against use-site level | --no-trim control byte-identical; same bar | applied |
+| A6 smaller rotation key set | setup transfer, server memory | 125 keys, 4.06 GB | 17 keys, 0.55 GB | +21 rotations/run (374 → 395), +6 s server | --cpu max err 3.0e-7, 0 flips; --sim-full bit-identical | applied |
 
 Rejected and deferred rows matter as much as applied ones: they are the record
 that the trade was considered, and the "needs" column is the shopping list for
