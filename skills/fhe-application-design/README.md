@@ -17,7 +17,7 @@ When a user asks the agent to design an FHE application, this skill provides str
 8. **Implement the FHE program** — OpenFHE C++ four-program architecture (keygen, encrypt, server, decrypt, plus a test runner) and a separate-process demo; an optional `nb` DSL path exists
 9. **Protocol specification** — message flow, threat model, information leakage, integrity guarantees
 10. **Fog deployment** — run the app in its default (Fog) mode to generate the FHETCH trace, validate it through the local simulator against the twin, and optionally submit it to the Niobium Fog
-11. **Optimization** — only once the application runs: measure the boundary sizes and timings, then apply one optimization at a time behind a switch and re-validate to the same bar — seed-expanded evaluation keys, level-matched or fully depleted inputs bootstrapped on arrival, hybrid FHE (symmetric input transciphering), result compression — recording each trade in an optimization ledger
+11. **Optimization** — only once the application runs: measure the boundary sizes and timings, then apply one optimization at a time behind a switch and re-validate to the same bar — seed-expanded evaluation keys, level-matched or fully depleted inputs bootstrapped on arrival, hybrid FHE (symmetric input transciphering), result compression, a smaller rotation key set traded for extra rotations — recording each trade in an optimization ledger
 
 The skill ensures that common protocol-level errors are caught early: packing data across privacy boundaries, ignoring output integrity when the decryptor differs from the consumer, conflating SIMD parallelism with task-level concurrency, and over-provisioning ciphertext depth.
 
