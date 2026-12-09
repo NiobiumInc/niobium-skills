@@ -67,11 +67,11 @@ likewise about one subject and one kind of solution, so record it that way, nami
 them. Keep each memory as narrow as the question that produced it.
 
 **Applications are built with OpenFHE.** Stage 8 hand-writes OpenFHE against the
-design, and that is how the skill builds every new application, so there is no
-implementation question to ask. One case is handled differently: an application that
-is already written in Niobium's `nb` DSL, or a saved preference that names the DSL.
-Check for that case once at the start of the session, before Stage 0, following
-"Existing `nb` DSL projects" under Stage 8. When the check finds nothing, the DSL
+design, and that is how the skill builds a new application by default, so there is no
+implementation question to ask. Two cases are handled differently: an application that
+is already written in Niobium's `nb` DSL, and a user who asks for the DSL, in the
+request or through a saved preference. Check for them once at the start of the
+session, before Stage 0, following "Applications in the `nb` DSL" under Stage 8. When the check finds nothing, the DSL
 stays out of the conversation and out of everything the skill generates.
 
 Follow the stages below in order. Each stage has a brief description here in
@@ -1815,12 +1815,12 @@ blanks and confirming the pre-written docs*, not writing from scratch.
 Only after the twin is validated and approved. Build the encrypted program by
 hand-writing OpenFHE C++ against the design worked out in the stages above. The build
 mechanics (CMake, the shared `run_circuit`, serialization, context features) are in
-`references/implementing-with-openfhe.md`. OpenFHE is how the skill builds every new
-application, so this stage starts without a question to the user.
+`references/implementing-with-openfhe.md`. OpenFHE is how the skill builds a new
+application by default, so this stage starts without a question to the user.
 
-An application that is already written in Niobium's `nb` DSL is the one case that is
-authored differently. It is covered in "Existing `nb` DSL projects" at the end of
-this stage, and the four-program architecture, the deliverables, and the validation
+An application that is already written in Niobium's `nb` DSL, or that the user asked
+to have written in it, is authored differently. It is covered in "Applications in
+the `nb` DSL" at the end of this stage, and the four-program architecture, the deliverables, and the validation
 below apply to it as well.
 
 **Build in the current working directory by default.** Generate the application
@@ -1999,48 +1999,55 @@ shell (they orchestrate processes).
 
 **For a detailed walkthrough:** Read `references/building-your-first-fhe-application.md`
 
-### Existing `nb` DSL projects
+### Applications in the `nb` DSL
 
 Niobium's `nb` DSL (`.niob` sources that the `nbc` compiler turns into an OpenFHE
-program) is deprecated. The skill builds every new application with OpenFHE, and it
-continues to work on applications that are already written in the DSL.
+program) is deprecated. The skill builds new applications with OpenFHE by default.
+It works in the DSL in two cases: the application is already written in the DSL, or
+the user asks for the DSL.
 
 Check two things once, at the start of the session:
 
 - **Does this application use the DSL?** It does when the application's own
   directory holds `.niob` sources or a generated `nb_out/` directory. DSL files that
   belong to a niobium-client checkout or to a different application do not count.
-- **Does a saved preference name the DSL?** Look at the memory this skill saved in an
-  earlier session, and at the project and global memory, settings, and instruction
-  files your assistant reads, for a recorded choice of the DSL as the implementation
-  path.
+- **Has the user asked for the DSL?** They have when the request names the DSL as
+  the way to build this application, or when a saved preference does. For a saved
+  preference, look at the memory this skill saved in an earlier session, and at the
+  project and global memory, settings, and instruction files your assistant reads,
+  for a recorded choice of the DSL as the implementation path. A file that describes
+  the DSL without choosing it, such as the documentation inside a niobium-client
+  checkout, is not a preference.
 
 Then act on what you found:
 
 - **The application uses the DSL.** Tell the user, once and in a sentence or two,
   that the `nb` DSL is deprecated, that the skill continues to support this
-  application in the DSL, and that new applications are built with OpenFHE. Then
-  carry on with the work they asked for, in the DSL, following
+  application in the DSL, and that new applications are built with OpenFHE by
+  default. Then carry on with the work they asked for, in the DSL, following
   `references/implementing-with-nb-dsl.md`. Move the application to OpenFHE only
   when the user asks for that.
-- **A saved preference names the DSL and the application does not use it.** Tell the
-  user, once, that the `nb` DSL is deprecated and that this application will be
-  built with OpenFHE, then build it with OpenFHE. Update the memory this skill
-  saved so that it records OpenFHE. When the preference lives in a settings or
+- **The user asked for the DSL and the application does not use it yet.** A user
+  who names the DSL knows it and has chosen it, so build the application in the DSL.
+  Tell the user, once, that the `nb` DSL is deprecated, that the skill will build
+  this application in the DSL as they asked, and that it can build it with OpenFHE
+  if they would rather. Then go on in the DSL, following
+  `references/implementing-with-nb-dsl.md`, without waiting for an answer. If the
+  user picks OpenFHE, build with OpenFHE and update the memory this skill saved so
+  that it records OpenFHE. When the DSL preference lives in a settings or
   instruction file the user wrote, name the file and leave the edit to them.
 - **Neither.** Say nothing about the DSL, in the conversation or in any generated
   file. The saved memory is one of those files, so leave the check and its result
-  out of it. If the user asks about the DSL by name, answer the question directly: it is
-  deprecated, applications already written in it are still supported, and new
-  applications are built with OpenFHE. A request to write a new application in the
-  DSL gets the same answer, and the application is built with OpenFHE.
+  out of it. If the user asks a question about the DSL by name, answer it directly:
+  it is deprecated, the skill still works in it for an application that uses it or
+  a user who asks for it, and new applications are built with OpenFHE by default.
 
 Keep the notice factual and short, for example: "A note before we start: the `nb`
 DSL this project is written in is deprecated. I can keep working on this project in
-the DSL, and new applications are built with OpenFHE directly." State the status and
-what it means for the user's project, and leave it there. Record in the saved memory
-that the notice has been given, so a later session on the same project does not
-repeat it.
+the DSL, and new applications are built with OpenFHE by default." State the status
+and what it means for the user's project, and leave it there. Record in the saved
+memory that the notice has been given, so a later session on the same project does
+not repeat it.
 
 ## Stage 9: Specify the Protocol and Threat Model
 
@@ -2370,7 +2377,7 @@ self-contained and can be read independently.
 | `references/building-your-first-fhe-application.md` | Stages 3, 6, 8: the development checklist from plaintext through implementation |
 | `references/run-harness.md` | Stages 8, 10: the generated run scaffold (run.sh, run_test.sh with its four run modes, metrics, and env vars, the Makefile clean target) and how to document the run end to end in the README (Stage 9) |
 | `references/implementing-with-openfhe.md` | Stage 8: the OpenFHE C++ build mechanics — CMake/linking, context features and serialization, the shared `run_circuit` |
-| `references/implementing-with-nb-dsl.md` | Stage 8, only for an application already written in the `nb` DSL (see "Existing `nb` DSL projects"): the stage-to-construct mapping, the deliverable contract and run harness in DSL form, workflow, pitfalls, limitations |
+| `references/implementing-with-nb-dsl.md` | Stage 8, only for an application that is written in the `nb` DSL or that the user asked to have written in it (see "Applications in the `nb` DSL"): the stage-to-construct mapping, the deliverable contract and run harness in DSL form, workflow, pitfalls, limitations |
 | `references/debugging-the-encrypted-run.md` | Stage 8, when an encrypted run fails: triage (crash / undecodable / wrong), deterministic-vs-transient, checkpoint bisection, decrypt-and-compare against the sim, the three numeric failure modes and fixes, and build-time guards that prevent them |
 | `references/niobium-client-fog-variant.md` | Stage 10: running the niobium-client Fog deployment (`app/`) of a validated OpenFHE app (`app/` layout, the `niobium::compiler()` recording pattern, the in-container build, simulation verification, trace submission) |
 | `references/fhe-application-dialogue.md` | Stages 3–8: a worked example showing all steps for a real anomaly detection application |

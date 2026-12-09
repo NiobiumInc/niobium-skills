@@ -1,10 +1,11 @@
-# Working on an Existing `nb` DSL Application
+# Working on an `nb` DSL Application
 
-The `nb` DSL is deprecated. This reference serves one case: an application that is
+The `nb` DSL is deprecated. This reference serves two cases: an application that is
 already written in the DSL, recognizable by `.niob` sources or a generated `nb_out/`
-directory in the application's own directory. New applications are built with OpenFHE
-per `implementing-with-openfhe.md`. SKILL.md Stage 8 ("Existing `nb` DSL projects")
-says how to recognize the case and what to tell the user. Everything DSL-specific the
+directory in the application's own directory, and an application the user asked to
+have written in the DSL. Other new applications are built with OpenFHE per
+`implementing-with-openfhe.md`. SKILL.md Stage 8 ("Applications in the `nb` DSL")
+says how to recognize each case and what to tell the user. Everything DSL-specific the
 skill knows is in this file; the other references describe the OpenFHE build.
 
 The `nb` domain-specific language and its `nbc` cross-compiler live in the
@@ -19,10 +20,10 @@ Stage 8's contract in SKILL.md applies to a DSL application unchanged: the same
 deliverables (`run_test` and the run harness, the client/server two-process demo,
 client-side input-bounds enforcement, twin validation, and Fog deployment) are
 required. The [deliverable contract in DSL form](#the-stage-8-deliverable-contract-in-dsl-form)
-below maps each one to its DSL realization. After a change, re-run `run_test` and
-report its result as measured. Keep the deliverables the application already has in
-working order. If one from the list is missing, tell the user and leave adding it to
-their decision.
+below maps each one to its DSL realization. A new DSL application gets all of them. For an application that already exists,
+re-run `run_test` after a change and report its result as measured, and keep the
+deliverables the application already has in working order. If one from the list is
+missing there, tell the user and leave adding it to their decision.
 
 Authoritative language docs (read as needed; paths relative to `dsl_fhe/`):
 
