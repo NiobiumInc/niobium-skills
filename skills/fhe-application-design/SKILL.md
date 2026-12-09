@@ -71,8 +71,9 @@ design, and that is how the skill builds a new application by default, so there 
 implementation question to ask. Two cases are handled differently: an application that
 is already written in Niobium's `nb` DSL, and a user who asks for the DSL, in the
 request or through a saved preference. Check for them once at the start of the
-session, before Stage 0, following "Applications in the `nb` DSL" under Stage 8. When the check finds nothing, the DSL
-stays out of the conversation and out of everything the skill generates.
+session, ask the FHE-experience question first, and then follow "Applications in
+the `nb` DSL" under Stage 8. When the check finds nothing, the DSL stays out of the
+conversation and out of everything the skill generates.
 
 Follow the stages below in order. Each stage has a brief description here in
 the SKILL.md, with pointers to reference files that contain deeper guidance.
@@ -2006,7 +2007,9 @@ program) is deprecated. The skill builds new applications with OpenFHE by defaul
 It works in the DSL in two cases: the application is already written in the DSL, or
 the user asks for the DSL.
 
-Check two things once, at the start of the session:
+Check two things once, at the start of the session. The check itself is silent. The
+FHE-experience question always comes first in the conversation, and any notice below
+follows the user's answer to it.
 
 - **Does this application use the DSL?** It does when the application's own
   directory holds `.niob` sources or a generated `nb_out/` directory. DSL files that
@@ -2042,12 +2045,12 @@ Then act on what you found:
   it is deprecated, the skill still works in it for an application that uses it or
   a user who asks for it, and new applications are built with OpenFHE by default.
 
-Keep the notice factual and short, for example: "A note before we start: the `nb`
+Keep the notice factual and short, for example: "A note before we go further: the `nb`
 DSL this project is written in is deprecated. I can keep working on this project in
 the DSL, and new applications are built with OpenFHE by default." State the status
-and what it means for the user's project, and leave it there. Record in the saved
-memory that the notice has been given, so a later session on the same project does
-not repeat it.
+and what it means for the user's project, and leave it there. Once the user has said
+where to save the memory, record in it that the notice has been given, so a later
+session on the same project does not repeat it.
 
 ## Stage 9: Specify the Protocol and Threat Model
 
