@@ -1,6 +1,6 @@
 # FHE Application Design: an AI Agent Skill for FHE
 
-An AI Agent Skill that guides developers through designing and building Fully Homomorphic Encryption (FHE) applications with OpenFHE (and an optional Niobium DSL path). It provides a twelve-stage methodology (Stages 0–11) covering the full design process, from build environment and privacy model through implementation, protocol specification, a Niobium Fog deployment, and optimization of the running application.
+An AI Agent Skill that guides developers through designing and building Fully Homomorphic Encryption (FHE) applications with OpenFHE. It provides a twelve-stage methodology (Stages 0–11) covering the full design process, from build environment and privacy model through implementation, protocol specification, a Niobium Fog deployment, and optimization of the running application.
 
 ## What This Skill Does
 
@@ -14,7 +14,7 @@ When a user asks the agent to design an FHE application, this skill provides str
 5. **Circuit design** — SIMD packing, comparison strategies, depth budget, transciphering layer
 6. **Parameter selection** — ring dimension, depth, scaling modulus, size/bandwidth estimation
 7. **Build and validate the faithful twin** — complete the FHE-shaped plaintext twin at the chosen parameters, run it on the test data, compare to the reference, and gate on the result (approval in interactive runs; proceed + record in autonomous runs)
-8. **Implement the FHE program** — OpenFHE C++ four-program architecture (keygen, encrypt, server, decrypt, plus a test runner) and a separate-process demo; an optional `nb` DSL path exists
+8. **Implement the FHE program** — OpenFHE C++ four-program architecture (keygen, encrypt, server, decrypt, plus a test runner) and a separate-process demo
 9. **Protocol specification** — message flow, threat model, information leakage, integrity guarantees
 10. **Fog deployment** — run the app in its default (Fog) mode to generate the FHETCH trace, validate it through the local simulator against the twin, and optionally submit it to the Niobium Fog
 11. **Optimization** — only once the application runs: measure the boundary sizes and timings, then apply one optimization at a time behind a switch and re-validate to the same bar — seed-expanded evaluation keys, level-matched or fully depleted inputs bootstrapped on arrival, hybrid FHE (symmetric input transciphering), result compression — recording each trade in an optimization ledger
@@ -136,13 +136,15 @@ skills/fhe-application-design/
     └── evals.json
 ```
 
-The `references/` directory contains ~2,650 lines of domain knowledge that the agent reads selectively during each stage. These include an FHE-for-newcomers explainer, worked examples (set membership search, similarity fetch, network intrusion detection), scheme selection guidance, an OpenFHE API catalog, the parallel OpenFHE and `nb` DSL implementation guides with their shared run harness, and the Niobium Fog deployment reference.
+The `references/` directory contains ~2,650 lines of domain knowledge that the agent reads selectively during each stage. These include an FHE-for-newcomers explainer, worked examples (set membership search, similarity fetch, network intrusion detection), scheme selection guidance, an OpenFHE API catalog, the OpenFHE implementation guide with its run harness, and the Niobium Fog deployment reference.
 
-The `evals/` directory contains five scenarios (credit scoring, credential search, salary statistics, and two niobium-client implementation scenarios) for regression testing. These are development artifacts — not needed by end users, but useful for anyone modifying SKILL.md.
+The `evals/` directory contains eight scenarios for regression testing, described under Maintainer Notes. These are development artifacts — not needed by end users, but useful for anyone modifying SKILL.md.
 
 ## Version History
 
-**v0.16.1 (current)** — Tool fixes found by running the labs from the published v0.16.0 image. `fhe-cheb-lab` now accepts the documented `coeffs:FILE:func` form (it aborted on it), reports the coefficient 1-norm with `c₀/2` as `cheb_fit.py` does, and charges levels from the measured Paterson–Stockmeyer table; `cheb_fit.py` gains `--coeffs OUT.txt`, the one-per-line file the lab and a C++ server read, so the fit tool and the lab connect without a hand conversion. The reference's coefficient-norm table is refreshed to the corrected convention.
+**v0.17.0 (current)** — Stage 8 builds every new application with OpenFHE directly and no longer asks which implementation path to use. The `nb` DSL is deprecated: the skill continues to work on applications already written in it, tells the user about the deprecation when their project or a saved preference uses the DSL, and keeps all DSL-specific guidance in `references/implementing-with-nb-dsl.md`. The eval suite grows to eight scenarios with an existing-DSL-project case.
+
+**v0.16.1** — Tool fixes found by running the labs from the published v0.16.0 image. `fhe-cheb-lab` now accepts the documented `coeffs:FILE:func` form (it aborted on it), reports the coefficient 1-norm with `c₀/2` as `cheb_fit.py` does, and charges levels from the measured Paterson–Stockmeyer table; `cheb_fit.py` gains `--coeffs OUT.txt`, the one-per-line file the lab and a C++ server read, so the fit tool and the lab connect without a hand conversion. The reference's coefficient-norm table is refreshed to the corrected convention.
 
 **v0.16.0** — Approximation error gets its own method. A new `references/approximating-nonlinear-functions.md` separates the three errors a polynomial stand-in produces (approximation bias, CKKS evaluation noise, downstream amplification), compares fitting methods (OpenFHE's Chebyshev interpolation, least squares, data-weighted least squares, discrete minimax) and when each wins, covers composite polynomials for sign/ReLU/comparison, Newton iteration for reciprocals and inverse square roots, symmetry, the coefficient-norm noise rule, and polynomial-aware calibration and fine-tuning. Two tools back it: `scripts/cheb_fit.py` fits and compares methods on the measured operand distribution and emits coefficients in OpenFHE's convention for both the circuit and the twin, and `fhe-cheb-lab` in the image evaluates a series under CKKS and reports bias and noise as two numbers with a scaling sweep. A seventh eval scenario exercises the method.
 
@@ -164,14 +166,15 @@ Changes across iterations:
 
 ## Maintainer Notes
 
-If you modify SKILL.md, re-run the eval suite (`evals/evals.json`) to check for regressions. It holds seven scenarios, each pairing a prompt with an `expected_output` that describes the design decisions a correct walkthrough must reach:
+If you modify SKILL.md, re-run the eval suite (`evals/evals.json`) to check for regressions. It holds eight scenarios, each pairing a prompt with an `expected_output` that describes the design decisions a correct walkthrough must reach:
 
 - **Credit scoring** (independent encryptors, output integrity problem, logistic regression circuit) — exercises transciphering, packing-privacy consistency, SIMD honesty
 - **Credential search** (single encryptor for database, no integrity problem, set membership) — exercises column-major packing, scale handling, comparison circuit design
 - **Salary statistics** (multi-party, threshold/shared key considerations, aggregation) — exercises multi-party awareness, packing-privacy with shared keys, low-depth circuit
 - **Fraud-flag checker** (niobium-client repo, single encryptor, server data stays plaintext, CKKS nearest-match) — exercises end-to-end implementation and a squared-distance/iterated-squaring circuit
-- **Encrypted voting tally** (nb DSL, independent encryptors) — exercises recognizing that exact integer results need BFV while the nb DSL is CKKS-only, and routing away from a naive DSL implementation accordingly
+- **Encrypted voting tally** (a new application requested in the `nb` DSL, independent encryptors) — exercises the short deprecation answer and the OpenFHE build that follows it, BFV for exact integer totals, and the per-voter packing constraint
 - **Sigmoid operand range vs. degree budget** (a trained MLP whose sigmoid operands span far beyond their p99.9 band, with a depth budget that caps the degree at 27) — exercises the approximation method: measuring operands, data-weighted or minimax fits at the same degree, separating bias from noise with the lab, recalibrating the decision threshold, and refusing to buy accuracy with depth
+- **Existing DSL project** (an application already written in `.niob`, asked for a small-ring local test profile) — exercises detecting the DSL project, giving the deprecation notice once, and continuing the work in the DSL per its reference
 - **Per-request traffic reduction** (a passing, deployed CKKS app whose 200 MB upload is the complaint) — exercises Stage 11: gating on a working application, starting from the measured ledger, ordering the candidates honestly (result compression is free, level-matching gains nothing in a tight design, depleted-input bootstrapping and hybrid FHE are costed as trades), one change at a time with re-validation to the Stage 7 tolerance, and presenting the trades in the user's terms
 
-The three design scenarios (credit scoring, credential search, salary statistics) target the protocol-level checks that distinguish the skill from an unguided baseline — output integrity, packing-privacy consistency, and honest SIMD assessment — which are real flaws that would produce insecure or broken deployments. The two niobium-client scenarios exercise the implementation and DSL-versus-scheme routing added in v0.13.0. The traffic-reduction scenario exercises the Stage 11 optimization pass added in v0.15.0.
+The three design scenarios (credit scoring, credential search, salary statistics) target the protocol-level checks that distinguish the skill from an unguided baseline — output integrity, packing-privacy consistency, and honest SIMD assessment — which are real flaws that would produce insecure or broken deployments. The fraud-flag and voting-tally scenarios exercise the OpenFHE implementation path, and with the existing-DSL-project scenario they cover the DSL handling introduced in v0.17.0. The traffic-reduction scenario exercises the Stage 11 optimization pass added in v0.15.0.
