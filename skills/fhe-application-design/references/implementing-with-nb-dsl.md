@@ -19,8 +19,10 @@ Stage 8's contract in SKILL.md applies to a DSL application unchanged: the same
 deliverables (`run_test` and the run harness, the client/server two-process demo,
 client-side input-bounds enforcement, twin validation, and Fog deployment) are
 required. The [deliverable contract in DSL form](#the-stage-8-deliverable-contract-in-dsl-form)
-below maps each one to its DSL realization. When you extend or change the
-application, keep all of them passing.
+below maps each one to its DSL realization. After a change, re-run `run_test` and
+report its result as measured. Keep the deliverables the application already has in
+working order. If one from the list is missing, tell the user and leave adding it to
+their decision.
 
 Authoritative language docs (read as needed; paths relative to `dsl_fhe/`):
 
@@ -207,7 +209,10 @@ in the image.
    `.niob` circuit with plaintext semantics (`enc<T>` → slot vectors, FHE ops →
    elementwise arithmetic, `chebyshev` → the true function). Run the `_ref`
    pipeline in the clear to measure the approximation cost, the gap between the
-   polynomial circuit and the true nonlinearities, at design time.
+   polynomial circuit and the true nonlinearities, at design time. Because the
+   `_ref` twins apply the true activation, they report near-perfect accuracy on
+   their own; do not use them for the Stage 3 achievable-accuracy estimate, which
+   needs the polynomial in the forward pass.
 
 2. **Write three files** in your project directory (the current working
    directory by default):

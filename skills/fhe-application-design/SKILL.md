@@ -884,10 +884,11 @@ that Stage 3 requires:
    measured range (with `scripts/cheb_fit.py`, which compares interpolation,
    least-squares, data-weighted and minimax fits on the measured operands and
    reports the sample-max and p99.9 error and the coefficient 1-norm), run the
-   forward pass with it in plaintext, and compare to the plaintext model. **Do not use the generated `_ref` cleartext twins for this
-   measurement**: the twins apply the *true* activation, so they report ~perfect
-   accuracy and hide exactly the polynomial degradation you are trying to bound
-   (this masking is what lets domain problems survive to the encrypted run). If
+   forward pass with it in plaintext, and compare to the plaintext model. **The
+   polynomial must be in the forward pass for this measurement**: a plaintext model
+   that applies the *true* activation reports ~perfect accuracy and hides exactly the
+   polynomial degradation you are trying to bound (this masking is what lets domain
+   problems survive to the encrypted run). If
    the real polynomial clears the floor over the full measured range, proceed
    with the matched domain.
 4. **If it cannot clear the floor, escalate cheapest-first — don't burn the
@@ -2028,7 +2029,8 @@ Then act on what you found:
   saved so that it records OpenFHE. When the preference lives in a settings or
   instruction file the user wrote, name the file and leave the edit to them.
 - **Neither.** Say nothing about the DSL, in the conversation or in any generated
-  file. If the user asks about the DSL by name, answer the question directly: it is
+  file. The saved memory is one of those files, so leave the check and its result
+  out of it. If the user asks about the DSL by name, answer the question directly: it is
   deprecated, applications already written in it are still supported, and new
   applications are built with OpenFHE. A request to write a new application in the
   DSL gets the same answer, and the application is built with OpenFHE.
