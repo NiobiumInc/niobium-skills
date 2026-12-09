@@ -33,15 +33,15 @@ layout, parameter selection, and implementation.
 
 ## How to Use This Skill
 
-**One question up front.** Before starting the stages, ask the user about their FHE
-experience and record the answer. This sets the register for the whole conversation
+**To start, ask about FHE experience.** Before starting the stages, ask the user about
+their FHE experience and record the answer. This sets the register for the whole conversation
 and for the generated documentation (see "Communicating with the user"):
 
 > How much have you worked with Fully Homomorphic Encryption (FHE)?
 > (a) New to FHE: keep the explanation in plain terms
 > (b) Experienced with FHE: use FHE terminology freely
 
-Two more questions arrive at the stage that needs each answer, so the user decides
+Other questions arrive at the stage that needs each answer, so the user decides
 with the design in front of them rather than before it exists: the build environment
 at Stage 0, and their familiarity with the topic area and the approach at Stage 1
 (rule 3 under "Communicating with the user").
@@ -56,7 +56,7 @@ the skill asks, at whatever stage it comes up.
 anything, **ask the user where to save it**: for this project, or globally for the
 assistant (offer both only where your assistant distinguishes the two). Save it where
 they say; do not pick silently. Record the FHE experience level so a later session
-resumes at the right register without re-asking. The two later answers join the same
+resumes at the right register without re-asking. Later answers join the same
 memory as they are given: the build environment (Stage 0) and the topic-area
 familiarity that sets the other half of the register (Stage 1).
 
