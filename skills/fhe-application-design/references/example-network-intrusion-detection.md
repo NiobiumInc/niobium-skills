@@ -287,14 +287,3 @@ mirrors the plaintext `execute` method, enabling direct comparison.
 | Data volume | Small (hundreds of names) | Large (millions of records) | Streaming (32K packet batches) |
 | Protocol | Single request-response | Single computation | Streaming batches |
 | Model weights | N/A | N/A | Plaintext (not private) |
-
-## DSL Implementation
-
-A complete implementation of this design exists in the `nb` FHE DSL:
-`niobium-client/dsl_fhe/examples/fhe-NetworkMonitor/`. The autoencoder
-ensemble and anomaly detector are shared functions in `server.niob` with
-Chebyshev-approximated sigmoid/tanh activations; the binary KitNET model
-loader is generated from the `KitNETModel` struct declaration; feature-major
-packing is one ciphertext per feature column. The default build runs against
-generated stub model/assets (`make test-nid`); real detection uses the trained
-model from the submission package.

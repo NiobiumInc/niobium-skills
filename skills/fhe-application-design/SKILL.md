@@ -14,10 +14,10 @@ description: >
   where computation must happen on data that the computing party cannot see,
   this skill applies.
 license: Apache-2.0
-compatibility: OpenFHE (C++ or Python); Niobium nb FHE DSL (niobium-client)
+compatibility: OpenFHE (C++ or Python)
 metadata:
   author: Niobium
-  version: 0.16.1
+  version: 0.17.0
 ---
 
 # FHE Application Design ("FHEanna")
@@ -33,20 +33,18 @@ layout, parameter selection, and implementation.
 
 ## How to Use This Skill
 
-**One question up front.** Before starting the stages, ask the user about their FHE
-experience and record the answer. This sets the register for the whole conversation
+**To start, ask about FHE experience.** Before starting the stages, ask the user about
+their FHE experience and record the answer. This sets the register for the whole conversation
 and for the generated documentation (see "Communicating with the user"):
 
 > How much have you worked with Fully Homomorphic Encryption (FHE)?
 > (a) New to FHE: keep the explanation in plain terms
 > (b) Experienced with FHE: use FHE terminology freely
 
-Three more questions arrive at the stage that needs each answer, so the user decides
+Other questions arrive at the stage that needs each answer, so the user decides
 with the design in front of them rather than before it exists: the build environment
-at Stage 0, their familiarity with the topic area and the approach at Stage 1 (rule 3
-under "Communicating with the user"), and which implementation path to build at
-Stage 8. Stages 1 through 7 are the same work whichever path is chosen, so nothing
-earlier depends on that answer.
+at Stage 0, and their familiarity with the topic area and the approach at Stage 1
+(rule 3 under "Communicating with the user").
 
 Phrase every option in terms of the party who acts, so it is never ambiguous who
 "I" or "you" refers to when the assistant renders a choice. The assistant is
@@ -58,16 +56,24 @@ the skill asks, at whatever stage it comes up.
 anything, **ask the user where to save it**: for this project, or globally for the
 assistant (offer both only where your assistant distinguishes the two). Save it where
 they say; do not pick silently. Record the FHE experience level so a later session
-resumes at the right register without re-asking. The three later answers join the same
-memory as they are given: the build environment (Stage 0), the topic-area familiarity
-that sets the other half of the register (Stage 1), and the implementation path
-(Stage 8).
+resumes at the right register without re-asking. Later answers join the same
+memory as they are given: the build environment (Stage 0) and the topic-area
+familiarity that sets the other half of the register (Stage 1).
 
 Scope the memory to *this FHE work*, not the person in general. "New to FHE" means
 new to FHE, not new to their own field or to software, so do **not** write a memory
 that says the user is a beginner at everything. The topic-area answer (Stage 1) is
 likewise about one subject and one kind of solution, so record it that way, naming
 them. Keep each memory as narrow as the question that produced it.
+
+**Applications are built with OpenFHE.** Stage 8 hand-writes OpenFHE against the
+design, and that is how the skill builds a new application by default, so there is no
+implementation question to ask. Two cases are handled differently: an application that
+is already written in Niobium's `nb` DSL, and a user who asks for the DSL, in the
+request or through a saved preference. Check for them once at the start of the
+session, ask the FHE-experience question first, and then follow "Applications in
+the `nb` DSL" under Stage 8. When the check finds nothing, the DSL stays out of the
+conversation and out of everything the skill generates.
 
 Follow the stages below in order. Each stage has a brief description here in
 the SKILL.md, with pointers to reference files that contain deeper guidance.
@@ -207,7 +213,7 @@ the reference material.
 ## Attribution notice on every generated artifact
 
 Every file this skill produces — **all code and scripts** (C++, Python, shell,
-CMake, `.niob`) **and all reports/docs** (design narrative, results report,
+CMake) **and all reports/docs** (design narrative, results report,
 protocol/threat model, run README, and any other markdown) — must carry a notice
 identifying it as machine-generated:
 
@@ -233,10 +239,10 @@ copyright and does not replace the project's own LICENSE/NOTICE.
 **Beyond this notice, keep the toolchain out of the documentation.** The attribution
 notice is the only place the generation toolchain or Niobium is named as provenance.
 Everything else the skill writes documents the *application*, not the tools that
-built it. Do not add prose that describes, credits, or promotes the skill, the `nb`
-DSL, OpenFHE, the FHE-dev image, or Niobium as products (for example "built with the
-FHE design skill" or "implemented in the Niobium nb DSL, an alpha-stage tool that
-..."). Name a toolchain component only where it genuinely helps a reader **use,
+built it. Do not add prose that describes, credits, or promotes the skill, OpenFHE,
+the FHE-dev image, or Niobium as products (for example "built with the FHE design
+skill" or "runs on Niobium's FHE-dev image, a container that ..."). Name a toolchain
+component only where it genuinely helps a reader **use,
 modify, or debug the application**: a command to run it, a build flag it needs, a
 parameter to change, a known failure to check. The reader wants to operate and
 understand their own application, not read documentation or advertising for the FHE
@@ -879,10 +885,11 @@ that Stage 3 requires:
    measured range (with `scripts/cheb_fit.py`, which compares interpolation,
    least-squares, data-weighted and minimax fits on the measured operands and
    reports the sample-max and p99.9 error and the coefficient 1-norm), run the
-   forward pass with it in plaintext, and compare to the plaintext model. **Do not use the generated `_ref` cleartext twins for this
-   measurement**: the twins apply the *true* activation, so they report ~perfect
-   accuracy and hide exactly the polynomial degradation you are trying to bound
-   (this masking is what lets domain problems survive to the encrypted run). If
+   forward pass with it in plaintext, and compare to the plaintext model. **The
+   polynomial must be in the forward pass for this measurement**: a plaintext model
+   that applies the *true* activation reports ~perfect accuracy and hides exactly the
+   polynomial degradation you are trying to bound (this masking is what lets domain
+   problems survive to the encrypted run). If
    the real polynomial clears the floor over the full measured range, proceed
    with the matched domain.
 4. **If it cannot clear the floor, escalate cheapest-first — don't burn the
@@ -1292,11 +1299,7 @@ The key parameters for CKKS (and analogous choices for BFV/BGV):
   128-bit security requires N = 2^16 regardless. **Set the ring dimension
   explicitly** — in OpenFHE, `CCParams<CryptoContextCKKSRNS>::SetRingDim(65536)`
   — rather than relying on it being inferred from the batch/slot count. An
-  under-set ring silently drops below the floor and fails key generation. (On the
-  DSL path, set the ring with a literal `ring_dim` in the `scheme` block for a
-  single fixed ring, or a `ring_dim` field on the `Instance` struct for a
-  per-profile ring; set it in one of those two places or codegen infers it from the
-  slot count. `scheme.override(ring_dim:)` is a no-op.)
+  under-set ring silently drops below the floor and fails key generation.
 
 - **Multiplicative depth.** Set to match your circuit's depth budget from
   Stage 5. This is the most important parameter — it drives the modulus chain
@@ -1645,10 +1648,7 @@ higher approximation degree buys accuracy but costs depth; depth and q_i set
 log2(Q) = first_mod + depth x q_i; log2(Q) and the security target set the
 minimum ring dimension N; N sets performance. Run this sweep against the
 **faithful twin** (Stage 7), not the encrypted build: the twin measures each
-sweep point's accuracy in seconds without re-running encryption. (If you take
-the DSL path, its compiler also surfaces this frontier at compile time —
-Chebyshev depth charging and a params note mapping logQ to the minimum N per
-security level.)
+sweep point's accuracy in seconds without re-running encryption.
 
 **Pick the cheapest passing point.** Prefer the lowest approximation degree (and
 depth) that meets the goal floor; precision beyond the requirement is overkill
@@ -1813,49 +1813,21 @@ blanks and confirming the pre-written docs*, not writing from scratch.
 
 ## Stage 8: Implement the FHE Program
 
-Only after the twin is validated and approved. This stage has a **path-independent
-contract**: the four-program architecture, the deliverables, and the validation
-below apply however you build.
+Only after the twin is validated and approved. Build the encrypted program by
+hand-writing OpenFHE C++ against the design worked out in the stages above. The build
+mechanics (CMake, the shared `run_circuit`, serialization, context features) are in
+`references/implementing-with-openfhe.md`. OpenFHE is how the skill builds a new
+application by default, so this stage starts without a question to the user.
 
-**Ask which implementation path to build, here at the stage that uses the answer.**
-The design is settled by now, so the user is choosing how to author it rather than
-committing to a toolchain sight unseen. Put the maturity of each path in the option
-label itself, not only in the sentence that follows it:
-
-> How do you want to build this application?
-> (a) Niobium DSL (alpha-stage tool): a higher-level language that expresses the
->     computation, and the assistant generates the OpenFHE program from it.
-> (b) OpenFHE directly (robust, mature library): the assistant hand-writes OpenFHE
->     against the design worked out in the stages above.
-
-Recommend (a) the DSL to a user new to FHE, and state plainly that the DSL is
-alpha-stage while OpenFHE is robust so they can weigh it. This choice is independent
-of the FHE experience answer: a beginner may still choose OpenFHE, and an expert may
-choose the DSL. A BFV/BGV design uses the OpenFHE path, since the DSL is CKKS-only;
-say so rather than offering a choice that Stage 4 already made. Save the answer to
-the memory holding the earlier answers.
-
-The two paths:
-
-- **OpenFHE C++** — hand-written OpenFHE. The build mechanics (CMake, the shared
-  `run_circuit`, serialization, context features) are in
-  `references/implementing-with-openfhe.md`.
-- **The `nb` DSL** — express the computation in ~3 short `.niob` files and let the
-  `nbc` cross-compiler generate the same four-program pipeline (the split,
-  serialization, CMake, key generation, record/replay), with compiler-enforced
-  `@client`/`@server` trust boundaries. It is CKKS-only. See
-  `references/implementing-with-nb-dsl.md`.
-
-Both paths produce the same four-program structure, target the Niobium Fog, and must
-satisfy the deliverable contract in this stage (`run_test`, the client/server demo,
-client-side bounds enforcement, twin validation). They differ only in how the program
-is authored.
+An application that is already written in Niobium's `nb` DSL, or that the user asked
+to have written in it, is authored differently. It is covered in "Applications in
+the `nb` DSL" at the end of this stage, and the four-program architecture, the deliverables, and the validation
+below apply to it as well.
 
 **Build in the current working directory by default.** Generate the application
 in your current working directory unless the user explicitly directs otherwise.
-Do not create files inside the niobium-client repository (e.g., under
-`dsl_fhe/examples/`) or modify its `Makefile`/build files **unless the user
-explicitly asks to do that**.
+Do not create files inside the niobium-client repository or modify its
+`Makefile`/build files **unless the user explicitly asks to do that**.
 
 ### The four-program architecture
 
@@ -1888,8 +1860,7 @@ can be deployed independently:
    (Stage 7). Validation against the twin belongs to run_test (item 5 below),
    not to decrypt — keep the production binary free of test-only inputs.
 
-**Enforce the declared input bounds on the client path (both implementation
-paths).** Whatever Stage 5 chose (reject or winsorize), the `encrypt` program, or
+**Enforce the declared input bounds on the client path.** Whatever Stage 5 chose (reject or winsorize), the `encrypt` program, or
 the client harness that feeds it, reads the committed bounds file and rejects or
 clips before encrypting. A bounds file no program reads is not enforcement; an
 out-of-domain input then breaks decode-safety silently.
@@ -1909,9 +1880,7 @@ on.
 
 **Factor the circuit into one shared function** so every run mode (CPU, the
 simulator, and the Fog) executes the identical math and the modes cannot diverge.
-Each path's reference shows how: the shared `run_circuit` in
-`references/implementing-with-openfhe.md`, shared circuit functions in
-`references/implementing-with-nb-dsl.md`.
+`references/implementing-with-openfhe.md` shows how, with the shared `run_circuit`.
 
 **Why four programs:** This structure makes the trust boundaries from Stage 1
 concrete in the code. Each boundary between programs is a serialization point
@@ -2030,6 +1999,58 @@ shell (they orchestrate processes).
    parameters, pack data more efficiently, or reduce precision.
 
 **For a detailed walkthrough:** Read `references/building-your-first-fhe-application.md`
+
+### Applications in the `nb` DSL
+
+Niobium's `nb` DSL (`.niob` sources that the `nbc` compiler turns into an OpenFHE
+program) is deprecated. The skill builds new applications with OpenFHE by default.
+It works in the DSL in two cases: the application is already written in the DSL, or
+the user asks for the DSL.
+
+Check two things once, at the start of the session. The check itself is silent. The
+FHE-experience question always comes first in the conversation, and any notice below
+follows the user's answer to it.
+
+- **Does this application use the DSL?** It does when the application's own
+  directory holds `.niob` sources or a generated `nb_out/` directory. DSL files that
+  belong to a niobium-client checkout or to a different application do not count.
+- **Has the user asked for the DSL?** They have when the request names the DSL as
+  the way to build this application, or when a saved preference does. For a saved
+  preference, look at the memory this skill saved in an earlier session, and at the
+  project and global memory, settings, and instruction files your assistant reads,
+  for a recorded choice of the DSL as the implementation path. A file that describes
+  the DSL without choosing it, such as the documentation inside a niobium-client
+  checkout, is not a preference.
+
+Then act on what you found:
+
+- **The application uses the DSL.** Tell the user, once and in a sentence or two,
+  that the `nb` DSL is deprecated, that the skill continues to support this
+  application in the DSL, and that new applications are built with OpenFHE by
+  default. Then carry on with the work they asked for, in the DSL, following
+  `references/implementing-with-nb-dsl.md`. Move the application to OpenFHE only
+  when the user asks for that.
+- **The user asked for the DSL and the application does not use it yet.** A user
+  who names the DSL knows it and has chosen it, so build the application in the DSL.
+  Tell the user, once, that the `nb` DSL is deprecated, that the skill will build
+  this application in the DSL as they asked, and that it can build it with OpenFHE
+  if they would rather. Then go on in the DSL, following
+  `references/implementing-with-nb-dsl.md`, without waiting for an answer. If the
+  user picks OpenFHE, build with OpenFHE and update the memory this skill saved so
+  that it records OpenFHE. When the DSL preference lives in a settings or
+  instruction file the user wrote, name the file and leave the edit to them.
+- **Neither.** Say nothing about the DSL, in the conversation or in any generated
+  file. The saved memory is one of those files, so leave the check and its result
+  out of it. If the user asks a question about the DSL by name, answer it directly:
+  it is deprecated, the skill still works in it for an application that uses it or
+  a user who asks for it, and new applications are built with OpenFHE by default.
+
+Keep the notice factual and short, for example: "A note before we go further: the `nb`
+DSL this project is written in is deprecated. I can keep working on this project in
+the DSL, and new applications are built with OpenFHE by default." State the status
+and what it means for the user's project, and leave it there. Once the user has said
+where to save the memory, record in it that the notice has been given, so a later
+session on the same project does not repeat it.
 
 ## Stage 9: Specify the Protocol and Threat Model
 
@@ -2358,8 +2379,8 @@ self-contained and can be read independently.
 | `references/fhe-scheme-selection.md` | Stage 4: choosing between CKKS, BFV, and BGV |
 | `references/building-your-first-fhe-application.md` | Stages 3, 6, 8: the development checklist from plaintext through implementation |
 | `references/run-harness.md` | Stages 8, 10: the generated run scaffold (run.sh, run_test.sh with its four run modes, metrics, and env vars, the Makefile clean target) and how to document the run end to end in the README (Stage 9) |
-| `references/implementing-with-openfhe.md` | Stage 8 (OpenFHE path): the OpenFHE C++ build mechanics — CMake/linking, context features and serialization, the shared `run_circuit` |
-| `references/implementing-with-nb-dsl.md` | Stage 8 (DSL path): implementing the design in the `nb` FHE DSL (niobium-client) — stage-to-construct mapping, the deliverable contract in DSL form, workflow, pitfalls, limitations |
+| `references/implementing-with-openfhe.md` | Stage 8: the OpenFHE C++ build mechanics — CMake/linking, context features and serialization, the shared `run_circuit` |
+| `references/implementing-with-nb-dsl.md` | Stage 8, only for an application that is written in the `nb` DSL or that the user asked to have written in it (see "Applications in the `nb` DSL"): the stage-to-construct mapping, the deliverable contract and run harness in DSL form, workflow, pitfalls, limitations |
 | `references/debugging-the-encrypted-run.md` | Stage 8, when an encrypted run fails: triage (crash / undecodable / wrong), deterministic-vs-transient, checkpoint bisection, decrypt-and-compare against the sim, the three numeric failure modes and fixes, and build-time guards that prevent them |
 | `references/niobium-client-fog-variant.md` | Stage 10: running the niobium-client Fog deployment (`app/`) of a validated OpenFHE app (`app/` layout, the `niobium::compiler()` recording pattern, the in-container build, simulation verification, trace submission) |
 | `references/fhe-application-dialogue.md` | Stages 3–8: a worked example showing all steps for a real anomaly detection application |
