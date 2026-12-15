@@ -31,6 +31,8 @@ The skill assumes the user:
 
 The skill does *not* assume prior FHE experience. It is designed to take a developer from "I have a computation I want to run on encrypted data" to a working implementation.
 
+Run it in a coding agent inside an IDE or terminal (for example Claude Code in VS Code), not in a browser chat. The build stages change, build and run the code many times, and only an agent working in your project folder can do that loop itself. In a browser chat every change becomes a file to download, extract, place and run by hand. Someone who doesn't use a terminal can still follow the skill in VS Code with the Claude Code extension, because the agent runs the commands. Setup steps: [Where to run the skill](references/environment-setup.md#where-to-run-the-skill-an-ide-not-a-browser-chat).
+
 ## Installation
 
 This skill ships in the [`niobium-skills`](https://github.com/NiobiumInc/niobium-skills)

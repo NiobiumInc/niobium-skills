@@ -11,6 +11,51 @@ Docker, but a C++ toolchain). Either one gives you the same instrumented OpenFHE
 and `libnbfhetch` to build and run against. This reference calls them **Path A**
 (the image) and **Path B** (a local build).
 
+## Where to run the skill: an IDE, not a browser chat
+
+Run this skill in a coding agent that works inside your project folder on your
+own machine: Claude Code in VS Code or a terminal, Cursor, Codex CLI, or similar.
+A browser chat (claude.ai, ChatGPT and the like) is fine for the design stages
+(1–7) and for "can this run under encryption?" questions. It is the wrong place
+to build.
+
+The reason is the build loop. From Stage 8 on, the code changes many times, and
+each change has to be built and run before anyone knows whether it worked. In an
+IDE the assistant writes the change into your folder, runs the build, reads the
+error, and tries again, while you watch. In a browser chat each round is yours to
+do by hand: download the new file or archive, extract it, put it in the right
+folder, open a terminal in that folder, run the build, and paste the output back.
+Someone new to the terminal can get through the one-time setup and still stall
+on this loop, because it repeats after every code change.
+
+**Setting up VS Code with Claude Code (no terminal needed):**
+
+1. Install [VS Code](https://code.visualstudio.com/) and, for Path A (the
+   FHE-dev image), [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+   Start Docker Desktop once, so it is running.
+2. In VS Code, open the Extensions view (the four-squares icon on the left), search
+   for **Claude Code**, and install the one published by Anthropic. Open it from
+   its icon and sign in with your Claude account.
+3. Make an empty folder for the project and open it with **File → Open Folder**.
+4. In the Claude panel, ask Claude to install the `fhe-application-design` skill
+   from `github.com/NiobiumInc/niobium-skills`. The README's Installation section
+   has the commands it will run. Start a new conversation afterward so the skill
+   loads, and describe your application there.
+
+From then on the assistant runs every command. You answer its questions and
+approve the steps it asks about.
+
+**Moving a browser session to the IDE.** If the design started in a browser
+chat, ask that chat for its design summary as one file (the decisions, the
+parameters, the faithful twin's source). Download it once into the new project
+folder, and tell the assistant in the IDE to continue from it. That is the last
+download.
+
+**Claude Cowork** sits in between. It edits files in a folder on your machine,
+so the download-and-extract step goes away, but its sandbox cannot reach Docker,
+so you still run each build command yourself (hand-off mode, below). For the
+build stages an IDE is still the better choice.
+
 ## The mental model: two tiers, one data bus
 
 The methodology runs at two speeds, and they have very different environment
@@ -313,7 +358,10 @@ this is a session *capability*, not a product name.
 the common case, but any Docker-less environment qualifies). The agent authors
 each command (usually a single one-shot build+run) and *you* paste it into your
 terminal, then report the result or let the agent read the output files from the
-shared folder. This is the careful one-command-at-a-time rhythm.
+shared folder. This is the careful one-command-at-a-time rhythm. It is a fallback
+for someone at home in a terminal. In a browser chat, where every file also has
+to be downloaded and placed by hand, move to an IDE before the build stages
+(see "Where to run the skill" above).
 
 **Self-run mode.** The agent's shell *is* a Docker-capable shell (e.g. Claude
 Code in a terminal on the same machine). The agent runs the `docker run` /

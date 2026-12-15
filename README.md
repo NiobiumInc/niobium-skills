@@ -45,6 +45,16 @@ The skill walks you through this as its Stage 0, so you can also just start a
 conversation and let the agent set it up with you. The design stages (1–7) need nothing
 installed at all.
 
+**Where to run it: an IDE, not a browser chat.** Use a coding agent that works in your
+project folder on your own machine, such as Claude Code in VS Code or a terminal, Cursor,
+or Codex CLI. The agent then writes each code change, builds it, and reads the result
+itself. In a browser chat (claude.ai, ChatGPT) you would have to download, extract,
+place and run every change by hand, which is where people get stuck. That matters most if
+you don't use a terminal: VS Code with the Claude Code extension needs none. A browser
+chat is fine for the design questions (Stages 1–7). See
+[Where to run the skill](skills/fhe-application-design/references/environment-setup.md#where-to-run-the-skill-an-ide-not-a-browser-chat)
+for the setup steps.
+
 See the [skill's README](skills/fhe-application-design/) for full documentation.
 
 | Skill | What it does | Install |

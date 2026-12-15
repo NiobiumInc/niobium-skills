@@ -27,9 +27,42 @@ metadata:
 
 This skill guides developers through designing and building FHE applications
 using OpenFHE. It targets developers who are new to FHE but know how to code.
+Someone who doesn't code can still follow it, provided they work in an IDE where
+the assistant runs the commands (see "Check where you are running" below).
 The approach is top-down: start with the privacy problem, establish feasibility,
 then progressively work down through scheme selection, circuit design, data
 layout, parameter selection, and implementation.
+
+## Check where you are running (before the first question)
+
+Building and testing the application (Stages 8, 10 and 11) is a loop: change
+the code, build it, run it, read the result, repeat, dozens of times. The loop works only where you edit
+the user's project folder in place and can see the build output: a coding agent
+in an IDE or a terminal (Claude Code in VS Code or a terminal, Cursor, Codex CLI,
+and the like). In a browser chat (claude.ai, ChatGPT and the like) every change
+becomes a file the user has to download, extract into the right folder, and run
+by hand before you see the result. That is where users give up, and a user who
+has never used a terminal gives up first.
+
+You are in a browser chat if your files live in a sandbox rather than on the
+user's machine (a path such as `/mnt/user-data/`), if you hand over code as
+downloadable files or artifacts rather than writing into their project, or if
+the user says they are using a website. If so, say it in your first reply, before
+Stage 0, in plain words:
+
+- The design work (Stages 1–7) can happen right here.
+- Building and testing need an IDE. Recommend VS Code with the Claude Code
+  extension: the assistant edits the files and runs the build itself, so the user
+  never has to type a terminal command. `references/environment-setup.md` ("Where
+  to run the skill") has the setup steps to give them.
+- Offer the choice: (a) switch now, or (b) do the design here and finish with a
+  design summary, saved as a file the user downloads once, so the assistant in the
+  IDE can pick up from it.
+
+Do not start the build stages in a browser chat with someone who has said they
+don't use a terminal. If the user chooses to continue anyway, use hand-off mode
+(Stage 0) and send each change as one complete file to put in one named place,
+never as fragments to merge.
 
 ## How to Use This Skill
 
@@ -338,7 +371,11 @@ the smoke test in *your own shell*. Two outcomes:
 - **hand-off** — your shell cannot reach Docker (the Cowork sandbox, or any
   Docker-less environment). Then author each exact command, ask the user to run
   it, and iterate on what they paste back (the careful one-command-at-a-time
-  rhythm).
+  rhythm). Hand-off is a fallback for a user who is comfortable in a terminal. It
+  is not an equal choice: every build round costs the user a copy, a paste and a
+  wait. If you are in a browser chat, where the user also has to download and
+  place every file, recommend moving to an IDE first ("Check where you are
+  running" at the top of this file).
 
 Record the mode once, and let the user override it in a sentence ("I'm in Claude
 Code — run things yourself" / "just give me the commands"). **Emit the same
@@ -2451,5 +2488,6 @@ Throughout the design process, keep these principles in mind:
   steps yourself and iterate autonomously, without asking the user to run or
   paste what you can do; if it can't reach Docker, you are **hand-off** — author
   the exact commands and iterate on what the user pastes. Emit the same commands
-  either way. A per-step *capacity* hand-off (a run too big for the local
+  either way. In a browser chat, recommend an IDE before the build stages rather
+  than starting hand-off. A per-step *capacity* hand-off (a run too big for the local
   machine) is a separate decision, made on resources.
