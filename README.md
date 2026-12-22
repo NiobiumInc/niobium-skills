@@ -10,12 +10,13 @@ Copilot, Windsurf, and more.
 
 ### [`fhe-application-design`](skills/fhe-application-design/) — design FHE applications (a.k.a. **Azimuth**, formerly FHEanna · patent pending)
 
-An eleven-stage methodology (Stages 0–10) for designing and building Fully Homomorphic
+A twelve-stage methodology (Stages 0–11) for designing and building Fully Homomorphic
 Encryption (FHE) applications with OpenFHE — from build
 environment and privacy model through feasibility, scheme selection, circuit design,
 parameter selection, the faithful twin, encrypted implementation, protocol
-specification, and a Niobium Fog deployment. Use it whenever you need to compute on encrypted data, assess FHE
-feasibility, or structure a client–server protocol for encrypted computation.
+specification, a Niobium Fog deployment, and optimization of the running application.
+Use it whenever you need to compute on encrypted data, assess FHE feasibility, or
+structure a client–server protocol for encrypted computation.
 
 ```bash
 npx skills add NiobiumInc/niobium-skills --skill fhe-application-design
