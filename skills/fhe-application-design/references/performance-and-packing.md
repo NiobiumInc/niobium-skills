@@ -63,7 +63,10 @@ hardware envelope). So the core of FHE performance is doing **less** of it:
   are adjacent, and each key streams from memory once.
 - **Fewer distinct rotation keys** — each key is a large object to store and
   stream; a layout that needs 60 rotations is cheaper to run and provision than
-  one that needs 600.
+  one that needs 600. Where the layout fixes many amounts, compose them from a
+  small key set instead: fewer keys for a few more rotations per run, priced
+  by the rotation counts (`references/optimizing-the-running-application.md`,
+  A6).
 - **Modest `dnum`** — a larger `dnum` shrinks the special modulus but *enlarges*
   the key-switching keys and adds decomposition NTTs; key memory is the wall.
 - **Rotate-and-sum** (log N) for slot reductions — free in depth, but it consumes

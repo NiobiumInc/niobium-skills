@@ -17,7 +17,7 @@ When a user asks the agent to design an FHE application, this skill provides str
 8. **Implement the FHE program** — OpenFHE C++ four-program architecture (keygen, encrypt, server, decrypt, plus a test runner) and a separate-process demo
 9. **Protocol specification** — message flow, threat model, information leakage, integrity guarantees
 10. **Fog deployment** — run the app in its default (Fog) mode to generate the FHETCH trace, validate it through the local simulator against the twin, and optionally submit it to the Niobium Fog
-11. **Optimization** — only once the application runs: measure the boundary sizes and timings, then apply one optimization at a time behind a switch and re-validate to the same bar — seed-expanded evaluation keys, level-matched or fully depleted inputs bootstrapped on arrival, hybrid FHE (symmetric input transciphering), result compression — recording each trade in an optimization ledger
+11. **Optimization** — only once the application runs: measure the boundary sizes and timings, then apply one optimization at a time behind a switch and re-validate to the same bar — seed-expanded evaluation keys, level-matched or fully depleted inputs bootstrapped on arrival, hybrid FHE (symmetric input transciphering), result compression, a smaller rotation key set traded for extra rotations — recording each trade in an optimization ledger
 
 The skill ensures that common protocol-level errors are caught early: packing data across privacy boundaries, ignoring output integrity when the decryptor differs from the consumer, conflating SIMD parallelism with task-level concurrency, and over-provisioning ciphertext depth.
 
@@ -138,11 +138,11 @@ skills/fhe-application-design/
 
 The `references/` directory contains ~2,650 lines of domain knowledge that the agent reads selectively during each stage. These include an FHE-for-newcomers explainer, worked examples (set membership search, similarity fetch, network intrusion detection), scheme selection guidance, an OpenFHE API catalog, the OpenFHE implementation guide with its run harness, and the Niobium Fog deployment reference.
 
-The `evals/` directory contains eight scenarios for regression testing, described under Maintainer Notes. These are development artifacts — not needed by end users, but useful for anyone modifying SKILL.md.
+The `evals/` directory contains nine scenarios for regression testing, described under Maintainer Notes. These are development artifacts — not needed by end users, but useful for anyone modifying SKILL.md.
 
 ## Version History
 
-**v0.17.0 (current)** — Stage 8 builds new applications with OpenFHE by default and no longer asks which implementation path to use. The `nb` DSL is deprecated: the skill continues to work in it for applications already written in it and for users who ask for it by name or through a saved preference, tells those users about the deprecation once, and keeps all DSL-specific guidance in `references/implementing-with-nb-dsl.md`. The eval suite grows to eight scenarios with an existing-DSL-project case.
+**v0.17.0 (current)** — Stage 8 builds new applications with OpenFHE by default and no longer asks which implementation path to use. The `nb` DSL is deprecated: the skill continues to work in it for applications already written in it and for users who ask for it by name or through a saved preference, tells those users about the deprecation once, and keeps all DSL-specific guidance in `references/implementing-with-nb-dsl.md`. The eval suite grows to nine scenarios with an existing-DSL-project case.
 
 **v0.16.1** — Tool fixes found by running the labs from the published v0.16.0 image. `fhe-cheb-lab` now accepts the documented `coeffs:FILE:func` form (it aborted on it), reports the coefficient 1-norm with `c₀/2` as `cheb_fit.py` does, and charges levels from the measured Paterson–Stockmeyer table; `cheb_fit.py` gains `--coeffs OUT.txt`, the one-per-line file the lab and a C++ server read, so the fit tool and the lab connect without a hand conversion. The reference's coefficient-norm table is refreshed to the corrected convention.
 
@@ -166,7 +166,7 @@ Changes across iterations:
 
 ## Maintainer Notes
 
-If you modify SKILL.md, re-run the eval suite (`evals/evals.json`) to check for regressions. It holds eight scenarios, each pairing a prompt with an `expected_output` that describes the design decisions a correct walkthrough must reach:
+If you modify SKILL.md, re-run the eval suite (`evals/evals.json`) to check for regressions. It holds nine scenarios, each pairing a prompt with an `expected_output` that describes the design decisions a correct walkthrough must reach:
 
 - **Credit scoring** (independent encryptors, output integrity problem, logistic regression circuit) — exercises transciphering, packing-privacy consistency, SIMD honesty
 - **Credential search** (single encryptor for database, no integrity problem, set membership) — exercises column-major packing, scale handling, comparison circuit design
@@ -174,6 +174,7 @@ If you modify SKILL.md, re-run the eval suite (`evals/evals.json`) to check for 
 - **Fraud-flag checker** (niobium-client repo, single encryptor, server data stays plaintext, CKKS nearest-match) — exercises end-to-end implementation and a squared-distance/iterated-squaring circuit
 - **Encrypted voting tally** (a new application requested in the `nb` DSL, independent encryptors) — exercises the one-time deprecation notice with the DSL request honored, the exact-integer tradeoff between a CKKS DSL build with rounding and a BFV build in OpenFHE, and the per-voter packing constraint
 - **Sigmoid operand range vs. degree budget** (a trained MLP whose sigmoid operands span far beyond their p99.9 band, with a depth budget that caps the degree at 27) — exercises the approximation method: measuring operands, data-weighted or minimax fits at the same degree, separating bias from noise with the lab, recalibrating the decision threshold, and refusing to buy accuracy with depth
+- **Rotation key set for a BSGS classifier** (a passing CKKS image classifier whose rotation keys dominate the upload) — exercises Stage 11 A6: trading a smaller rotation key set for extra rotations, costed from the measured ledger
 - **Existing DSL project** (an application already written in `.niob`, asked for a small-ring local test profile) — exercises detecting the DSL project, giving the deprecation notice once, and continuing the work in the DSL per its reference
 - **Per-request traffic reduction** (a passing, deployed CKKS app whose 200 MB upload is the complaint) — exercises Stage 11: gating on a working application, starting from the measured ledger, ordering the candidates honestly (result compression is free, level-matching gains nothing in a tight design, depleted-input bootstrapping and hybrid FHE are costed as trades), one change at a time with re-validation to the Stage 7 tolerance, and presenting the trades in the user's terms
 
