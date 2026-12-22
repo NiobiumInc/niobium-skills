@@ -8,14 +8,15 @@ Copilot, Windsurf, and more.
 
 ## Skills
 
-### [`fhe-application-design`](skills/fhe-application-design/) — design FHE applications (a.k.a. **FHEanna**, "fee-AH-na" · patent pending)
+### [`fhe-application-design`](skills/fhe-application-design/) — design FHE applications (a.k.a. **Azimuth**, formerly FHEanna · patent pending)
 
-An eleven-stage methodology (Stages 0–10) for designing and building Fully Homomorphic
+A twelve-stage methodology (Stages 0–11) for designing and building Fully Homomorphic
 Encryption (FHE) applications with OpenFHE — from build
 environment and privacy model through feasibility, scheme selection, circuit design,
 parameter selection, the faithful twin, encrypted implementation, protocol
-specification, and a Niobium Fog deployment. Use it whenever you need to compute on encrypted data, assess FHE
-feasibility, or structure a client–server protocol for encrypted computation.
+specification, a Niobium Fog deployment, and optimization of the running application.
+Use it whenever you need to compute on encrypted data, assess FHE feasibility, or
+structure a client–server protocol for encrypted computation.
 
 ```bash
 npx skills add NiobiumInc/niobium-skills --skill fhe-application-design
@@ -86,7 +87,7 @@ to Cowork). Add this repo as a plugin marketplace, then install the plugin:
 2. Under **Personal plugins**, click **+** → **Add marketplace** → **Add from a
    repository**, and enter `https://github.com/NiobiumInc/niobium-skills`.
 3. Click **Browse plugins**, find **fhe-application-design**, and click **Install**.
-4. In a task, type `/` (or the **+** button) to invoke the **FHEanna** skill.
+4. In a task, type `/` (or the **+** button) to invoke the **Azimuth** skill.
 
 Stage 0's FHE-dev container is a separate setup step — see
 Prerequisites above.
