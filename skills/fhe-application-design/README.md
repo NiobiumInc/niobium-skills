@@ -31,6 +31,8 @@ The skill assumes the user:
 
 The skill does *not* assume prior FHE experience. It is designed to take a developer from "I have a computation I want to run on encrypted data" to a working implementation.
 
+Run it in a coding agent inside an IDE or terminal (for example Claude Code in VS Code), not in a browser chat. The build stages change, build and run the code many times, and only an agent working in your project folder can do that loop itself. In a browser chat every change becomes a file to download, extract, place and run by hand. Someone who doesn't use a terminal can still follow the skill in VS Code with the Claude Code extension, because the agent runs the commands. Setup steps: [Where to run the skill](references/environment-setup.md#where-to-run-the-skill-an-ide-not-a-browser-chat).
+
 ## Installation
 
 This skill ships in the [`niobium-skills`](https://github.com/NiobiumInc/niobium-skills)
@@ -138,7 +140,7 @@ skills/fhe-application-design/
 
 The `references/` directory contains ~2,650 lines of domain knowledge that the agent reads selectively during each stage. These include an FHE-for-newcomers explainer, worked examples (set membership search, similarity fetch, network intrusion detection), scheme selection guidance, an OpenFHE API catalog, the OpenFHE implementation guide with its run harness, and the Niobium Fog deployment reference.
 
-The `evals/` directory contains nine scenarios for regression testing, described under Maintainer Notes. These are development artifacts — not needed by end users, but useful for anyone modifying SKILL.md.
+The `evals/` directory contains ten scenarios for regression testing, described under Maintainer Notes. These are development artifacts — not needed by end users, but useful for anyone modifying SKILL.md.
 
 ## Version History
 
@@ -166,7 +168,7 @@ Changes across iterations:
 
 ## Maintainer Notes
 
-If you modify SKILL.md, re-run the eval suite (`evals/evals.json`) to check for regressions. It holds nine scenarios, each pairing a prompt with an `expected_output` that describes the design decisions a correct walkthrough must reach:
+If you modify SKILL.md, re-run the eval suite (`evals/evals.json`) to check for regressions. It holds ten scenarios, each pairing a prompt with an `expected_output` that describes the design decisions a correct walkthrough must reach:
 
 - **Credit scoring** (independent encryptors, output integrity problem, logistic regression circuit) — exercises transciphering, packing-privacy consistency, SIMD honesty
 - **Credential search** (single encryptor for database, no integrity problem, set membership) — exercises column-major packing, scale handling, comparison circuit design
@@ -176,6 +178,7 @@ If you modify SKILL.md, re-run the eval suite (`evals/evals.json`) to check for 
 - **Sigmoid operand range vs. degree budget** (a trained MLP whose sigmoid operands span far beyond their p99.9 band, with a depth budget that caps the degree at 27) — exercises the approximation method: measuring operands, data-weighted or minimax fits at the same degree, separating bias from noise with the lab, recalibrating the decision threshold, and refusing to buy accuracy with depth
 - **Rotation key set for a BSGS classifier** (a passing CKKS image classifier whose rotation keys dominate the upload) — exercises Stage 11 A6: trading a smaller rotation key set for extra rotations, costed from the measured ledger
 - **Existing DSL project** (an application already written in `.niob`, asked for a small-ring local test profile) — exercises detecting the DSL project, giving the deprecation notice once, and continuing the work in the DSL per its reference
+- **Browser chat, non-developer** (someone in claude.ai with no terminal asking for an app to be built) — exercises the run-location check: recognizing the browser, recommending an IDE with Claude Code before Stage 0 or hand-off mode, and offering to do the design stages in the browser first
 - **Per-request traffic reduction** (a passing, deployed CKKS app whose 200 MB upload is the complaint) — exercises Stage 11: gating on a working application, starting from the measured ledger, ordering the candidates honestly (result compression is free, level-matching gains nothing in a tight design, depleted-input bootstrapping and hybrid FHE are costed as trades), one change at a time with re-validation to the Stage 7 tolerance, and presenting the trades in the user's terms
 
 The three design scenarios (credit scoring, credential search, salary statistics) target the protocol-level checks that distinguish the skill from an unguided baseline — output integrity, packing-privacy consistency, and honest SIMD assessment — which are real flaws that would produce insecure or broken deployments. The fraud-flag scenario exercises the OpenFHE implementation path, and with the voting-tally and existing-DSL-project scenarios it covers the DSL handling introduced in v0.17.0. The traffic-reduction scenario exercises the Stage 11 optimization pass added in v0.15.0.
