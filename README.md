@@ -11,7 +11,7 @@ Copilot, Windsurf, and more.
 ### [`fhe-application-design`](skills/fhe-application-design/) — design FHE applications (a.k.a. **FHEanna**, "fee-AH-na" · patent pending)
 
 An eleven-stage methodology (Stages 0–10) for designing and building Fully Homomorphic
-Encryption (FHE) applications with OpenFHE (optional Niobium DSL path) — from build
+Encryption (FHE) applications with OpenFHE — from build
 environment and privacy model through feasibility, scheme selection, circuit design,
 parameter selection, the faithful twin, encrypted implementation, protocol
 specification, and a Niobium Fog deployment. Use it whenever you need to compute on encrypted data, assess FHE
@@ -49,7 +49,7 @@ See the [skill's README](skills/fhe-application-design/) for full documentation.
 
 | Skill | What it does | Install |
 | --- | --- | --- |
-| [`fhe-application-design`](skills/fhe-application-design/) | Design & build FHE applications (OpenFHE / optional Niobium DSL) | `npx skills add NiobiumInc/niobium-skills --skill fhe-application-design` |
+| [`fhe-application-design`](skills/fhe-application-design/) | Design & build FHE applications with OpenFHE | `npx skills add NiobiumInc/niobium-skills --skill fhe-application-design` |
 
 ## Installation
 

@@ -239,9 +239,6 @@ against it:
 export NIOBIUM_CLIENT_DIR="$PWD"     # run from inside the checkout
 ```
 
-The DSL compiler needs no install: `nbc` runs in place from
-`$NIOBIUM_CLIENT_DIR/dsl_fhe/xcomp/nbc.py`.
-
 ### 4. Run the smoke test
 
 Prove the toolchain can build and run OpenFHE C++ before you invest in a design.

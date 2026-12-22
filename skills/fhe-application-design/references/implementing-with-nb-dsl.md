@@ -1,25 +1,29 @@
-# Implementing the Design in the `nb` FHE DSL
+# Working on an `nb` DSL Application
 
-This reference covers the **Stage 8 DSL implementation path**. Enter it at
-Stage 8, after Stages 0–7 in SKILL.md are complete: it turns the validated design
-and its faithful twin into a working application using the `nb` domain-specific
-language and its `nbc` cross-compiler, which live in the
+The `nb` DSL is deprecated. This reference serves two cases: an application that is
+already written in the DSL, recognizable by `.niob` sources or a generated `nb_out/`
+directory in the application's own directory, and an application the user asked to
+have written in the DSL. Other new applications are built with OpenFHE per
+`implementing-with-openfhe.md`. SKILL.md Stage 8 ("Applications in the `nb` DSL")
+says how to recognize each case and what to tell the user. Everything DSL-specific the
+skill knows is in this file; the other references describe the OpenFHE build.
+
+The `nb` domain-specific language and its `nbc` cross-compiler live in the
 [niobium-client](https://github.com/NiobiumInc/niobium-client) repository under
-`dsl_fhe/`. The DSL compiles `.niob` source to OpenFHE C++ and generates
-everything the raw-C++ track builds by hand: the four-program architecture,
-serialization, CMake, key generation matched to the operations used, and
-Niobium record/replay instrumentation.
+`dsl_fhe/`. The DSL compiles `.niob` source to OpenFHE C++ and generates the parts
+an OpenFHE application writes by hand: the four-program architecture, serialization,
+CMake, key generation matched to the operations used, and Niobium record/replay
+instrumentation. It covers the common CKKS designs this skill targets; the constructs
+outside it are listed under *What still requires raw OpenFHE*.
 
-The DSL is an alpha-stage tool, actively evolving. It covers the common CKKS
-designs this skill targets; a few constructs are not yet available (see *What still
-requires raw OpenFHE*) and the generated code is not yet fully optimized. The
-limitations noted throughout are current-state, not permanent verdicts.
-
-Stage 8's contract in SKILL.md is **path-independent**: the same deliverables
-(`run_test` and the run harness, the client/server two-process demo, client-side
-input-bounds enforcement, twin validation, and Fog deployment) are required on this
-path too. The [deliverable contract in DSL form](#the-stage-8-deliverable-contract-in-dsl-form)
-below maps each one to its DSL realization; produce them all.
+Stage 8's contract in SKILL.md applies to a DSL application unchanged: the same
+deliverables (`run_test` and the run harness, the client/server two-process demo,
+client-side input-bounds enforcement, twin validation, and Fog deployment) are
+required. The [deliverable contract in DSL form](#the-stage-8-deliverable-contract-in-dsl-form)
+below maps each one to its DSL realization. A new DSL application gets all of them. For an application that already exists,
+re-run `run_test` after a change and report its result as measured, and keep the
+deliverables the application already has in working order. If one from the list is
+missing there, tell the user and leave adding it to their decision.
 
 Authoritative language docs (read as needed; paths relative to `dsl_fhe/`):
 
@@ -43,7 +47,7 @@ to transcribe the design:
 | Scheme selection (4) | `scheme CKKS { ... }` block. **The DSL is CKKS-only today** — a BFV/BGV design must use raw OpenFHE |
 | Depth budget (5, 6) | `depth:` in the scheme block; per-instance via `scheme.override(depth: inst.depth)`. The compiler **errors** when the statically tracked multiplication chain exceeds the budget (a sound lower bound) and warns on heavy over-provisioning. `chebyshev` with a literal/const `degree:` is a **modeled subcircuit**: it charges `ceil(log2(degree+1)) + 1` levels into the tracker (59 → 7, 119 → 8, …); non-literal degrees stay depth-opaque |
 | Security ↔ parameters frontier (6) | Compile-time advisor: `nbc check` emits a `note:` computing `logQ ≈ first_mod + depth × q_i` and the minimum ring dimension for the declared security level (HE-standard tables), flagging declared `ring_dim`s below target (warning if no `scheme.override(security:)` dev profile covers them). Use it to trade q_i / depth / approximation degree against N |
-| Ring dimension / slots (6) | `ring_dim` field on the `Instance` struct (applied automatically); `n_slots = ring_dim / 2` for CKKS |
+| Ring dimension / slots (6) | A literal `ring_dim` in the `scheme` block for a single fixed ring, or a `ring_dim` field on the `Instance` struct for a per-profile ring (applied automatically). Set it in one of those two places, or codegen infers it from the slot count. `scheme.override(ring_dim:)` is a no-op. `n_slots = ring_dim / 2` for CKKS |
 | Security level (6) | `security:` in the scheme block; `scheme.override(security: not_set)` for toy/dev profiles |
 | Scaling / first modulus (6) | `precision:` (scaling mod size) and `first_mod:` in the scheme block |
 | Rotation keys (6) | `requires { add, mul, rotate, ... }` — keygen is generated to match; `slot_sum` uses EvalSum keys which are always generated |
@@ -52,13 +56,13 @@ to transcribe the design:
 | Slot aggregation (5) | `ct \|> slot_sum(n_slots)` (EvalSum, no depth cost) |
 | Deferred relinearization (5) | `a *_norelin b` accumulation followed by `relin(acc)` |
 | Four-program architecture (7) | One `@stage("name")` function per program — keygen / encrypt / server-compute / decrypt each becomes a standalone binary with CLI parsing, serialization, and (for `@server @hardware` stages) record/replay instrumentation |
-| run_test (7) | Run the generated stage binaries in order, verifying against the plaintext reference (or a `test-<example>` Makefile target, if you contribute the app as an in-repo example) |
+| run_test (7) | Run the generated stage binaries in order, verifying against the plaintext reference |
 | Protocol spec + client/server demo (8, 9) | The domains, wire types, and `reads`/`writes` clauses document the message flow; you still write the threat-model prose and stand up the required two-process demo. See the deliverable contract below |
 
 ## The Stage 8 deliverable contract, in DSL form
 
-Stage 8's deliverables are path-independent (SKILL.md). The DSL realizes each as
-follows; produce all of them.
+Stage 8's deliverables are the ones SKILL.md defines. The DSL realizes each as
+follows; a DSL application carries all of them.
 
 - **Trust boundary and negative test.** The `@client` / `@server` split is the
   primary guarantee: a `@server` stage that references `SecretKey` or calls
@@ -82,9 +86,9 @@ follows; produce all of them.
   the `--sim` mode. Local replay is routed by **`NBCC_FHETCH_DRIVER`** (point it at
   `<niobium-client>/vendor/niobium-fhetch/build/tests/fhetch_driver/fhetch_driver`),
   plus `LD_LIBRARY_PATH` (and `DYLD_LIBRARY_PATH` on macOS) covering
-  `vendor/lib/openfhe/lib` and the fhetch build. `run-harness.md` covers both paths;
-  use its DSL build command and its DSL `run_test.sh` stage-binary interface
-  (profile index + working directory).
+  `vendor/lib/openfhe/lib` and the fhetch build. `run-harness.md` is written for a
+  hand-written OpenFHE build; [The run harness on a DSL application](#the-run-harness-on-a-dsl-application)
+  below gives what changes (the build command and the stage-binary interface).
 - **Client/server two-process demo.** Required here too. The `@stage` binaries
   already run as separate processes exchanging serialized files; stand them up as
   the contract specifies: two homes, the secret key only client-side, only ciphertext
@@ -95,7 +99,7 @@ follows; produce all of them.
   home before starting the server, rather than relying on the server to refuse one.
 - **Fog deployment.** A `@server @hardware(cache_key: [...])` stage compiles with the
   Niobium record/replay instrumentation built in, so the default `run_test` dispatch
-  under `fog submit --target=FOG` works the same as the OpenFHE path, with no
+  under `fog submit --target=FOG` works the same as in a hand-written OpenFHE app, with no
   hand-written `niobium::compiler()` calls. The `--target` rules and the
   minimum-ring-dim guard in `niobium-client-fog-variant.md` apply unchanged.
   **Hollow recording is automatic:** the codegen recovers the `--hollow` flag via
@@ -103,6 +107,93 @@ follows; produce all of them.
   `enable_hollow_mode()`, and rehydrates `vec<enc>` results from the replay. The Fog
   and `--sim` record hollow, `--sim-full` records real math with the ring-level
   ciphertext-identity check.
+
+## The run harness on a DSL application
+
+`run-harness.md` specifies the wrapper, `run_test.sh`, the `Makefile`, the
+`.gitignore`, and the run README for a hand-written OpenFHE build. A DSL application
+ships the same files with the differences in this section.
+
+### `run_test.sh`
+
+The `run_test.sh` skeleton in `run-harness.md` uses the hand-written OpenFHE binary interface
+(`"$BUILD/<app>_keygen" "$CLIENT"`). Generated DSL binaries differ; keep the
+skeleton's structure (the four modes, the two homes, the negative test, the
+reporting order) and change:
+
+- **Binary interface: a profile index plus the working directory, not a home
+  argument.** Each generated `@stage("name")` binary takes the profile index as
+  `argv[1]` and reads/writes relative to the current directory (`root()` is the
+  process CWD). Provision each home and `cd` into it before running the stage:
+  `(cd "$SERVER" && "$BUILD/<stage-name>" "$PROFILE")`, with `BUILD=nb_out/build`.
+  The binaries are named for their `@stage`s (`key_generation`, `encrypt_...`, the
+  server-compute stage, `decrypt_...`), not
+  `<app>_keygen`/`_encrypt`/`_server`/`_decrypt`.
+- **Sim modes need two server invocations; `--cpu` also records a trace.** The
+  generated `@hardware` server replays only on a cache-valid run: a first `--sim` /
+  `--sim-full` invocation records the trace and stops, serializing a placeholder, and
+  only a second invocation calls `replay()` and reconstructs the real values. Clear
+  the trace cache once at the top, then invoke the server **twice** for the sim modes
+  (a single invocation decrypts garbage). `--cpu` computes real math in one pass but
+  still records, so a `<stage>_workload_*` dir and a `.fhetch` file appear under
+  `--cpu` too — cover them in `.gitignore` and the Makefile `clean`.
+- **Negative test: assert key absence, don't expect the server to refuse.** The
+  generated `@server` binary has no runtime secret-key guard (the compile-time
+  `@server` / `SecretKey` split is the guarantee), so `run_test` asserts there is no
+  `sk.bin` in the server home before launching, rather than planting one and
+  expecting a nonzero exit.
+- **Server key set and local-replay routing.** Provision `cc`/`pk`/`mk`/`rk` into
+  the server home: the generated `@server` hard-requires `rk.bin`
+  (EvalSum/automorphism keys) and aborts with "Failed to load EvalAutomorphism key"
+  without it, even for a rotation-free circuit (pitfall 6 below). Local `--sim`/`--sim-full` replay is routed by
+  `NBCC_FHETCH_DRIVER`
+  (`$NIOBIUM_CLIENT_DIR/vendor/niobium-fhetch/build/tests/fhetch_driver/fhetch_driver`)
+  plus `LD_LIBRARY_PATH` (and `DYLD_LIBRARY_PATH` on macOS).
+- **Small-ring local testing.** The `@hardware` record path enforces the N = 2^16
+  hardware floor and aborts a deliberately small local ring ("Ring dimension … not
+  compatible with Niobium Hardware") unless `--no-ring-dim-check` is passed to the
+  stage binary — forward `$RINGCHK` to the DSL server for local `--cpu`/`--sim` as
+  the OpenFHE skeleton does. Set the small ring itself via a `ring_dim` field on the
+  `Instance` struct (a literal `ring_dim` in the `scheme` block fixes it for all
+  profiles; `scheme.override(ring_dim:)` is a no-op).
+
+### Build command
+
+Build the generated `nb_out/` project, which locates the SDK via
+`NIOBIUM_CLIENT_ROOT` (it does not use `find_package` / `CMAKE_PREFIX_PATH`):
+
+```bash
+NC="${NIOBIUM_CLIENT_DIR:-/opt/niobium-client}"
+./run.sh "cmake -S nb_out -B nb_out/build -DNIOBIUM_CLIENT_ROOT='$NC' \
+    && cmake --build nb_out/build -j"
+./run.sh "./run_test.sh --cpu"
+```
+
+In local mode `nbc` runs in place from the checkout in `NIOBIUM_CLIENT_DIR` and needs
+no install (step 3 of the Workflow gives the invocation). In container mode it ships
+in the image.
+
+### `.gitignore`, `clean`, the README, and the attribution notice
+
+- **`.gitignore` and `clean`.** The build tree is `nb_out/build/`. Keep the generated
+  `nb_out/` sources and ignore only its build directory:
+
+  ```gitignore
+  # Build tree (keep the generated nb_out sources, ignore its build/)
+  /nb_out/build/
+  ```
+
+  `make clean` removes `nb_out/build/` and the run artifacts. The `.niob` sources and
+  the generated `nb_out/` survive a `clean`, alongside the committed inputs under
+  `data/`.
+- **The README notes what `nb_out/` is.** The committed `nb_out/` is a readable
+  snapshot of the `nbc` output and is not pinned to a container version: the build
+  regenerates it from the `.niob` sources with the image's `nbc`, so a change under
+  `nb_out/` after a build is expected toolchain drift, and the `.niob` sources are the
+  source of truth.
+- **Attribution notice.** `.niob` files the skill writes carry the same first-line
+  notice as the other generated code (SKILL.md, "Attribution notice on every
+  generated artifact").
 
 ## Workflow
 
@@ -119,7 +210,10 @@ follows; produce all of them.
    `.niob` circuit with plaintext semantics (`enc<T>` → slot vectors, FHE ops →
    elementwise arithmetic, `chebyshev` → the true function). Run the `_ref`
    pipeline in the clear to measure the approximation cost, the gap between the
-   polynomial circuit and the true nonlinearities, at design time.
+   polynomial circuit and the true nonlinearities, at design time. Because the
+   `_ref` twins apply the true activation, they report near-perfect accuracy on
+   their own; do not use them for the Stage 3 achievable-accuracy estimate, which
+   needs the polynomial in the forward pass.
 
 2. **Write three files** in your project directory (the current working
    directory by default):
@@ -149,9 +243,7 @@ follows; produce all of them.
        && cmake --build nb_out/build -j
    ```
    Then run the stage binaries in order and verify against the plaintext
-   reference. (To contribute the app as a niobium-client example instead, add it
-   under `dsl_fhe/examples/<name>/` with `make <name>` / `test-<name>` targets per
-   `HOWTO.md`.)
+   reference.
 
 4. **Iterate with the compiler's feedback**: run `PYTHONPATH=<niobium-client>/dsl_fhe
    python3 -m xcomp.nbc check shared.niob client.niob server.niob` from your
@@ -171,13 +263,27 @@ follows; produce all of them.
 ## Worked design↔implementation pairs
 
 All three of this skill's worked examples have complete, tested DSL
-implementations — read the design reference and the DSL code side by side:
+implementations under `dsl_fhe/examples/` in niobium-client. Read the design
+reference and the DSL code side by side:
 
 | Design reference | DSL implementation (`dsl_fhe/examples/`) |
 |---|---|
-| `example-set-membership.md` | `set-membership/` — exact + Soundex profiles, squared distance + iterated squaring, ~180 lines of `.niob` |
-| `example-fetch-by-similarity.md` | `fetch-by-similarity/` — Chebyshev threshold, slot replication, running sums, payload extraction |
-| `example-network-intrusion-detection.md` | `fhe-NetworkMonitor/` — autoencoder ensemble, Chebyshev sigmoid/tanh, feature-major packing |
+| `example-set-membership.md` | `set-membership/`: exact + Soundex profiles, squared distance + iterated squaring, ~180 lines of `.niob` plus a small Python encoding harness. Run with `make test-set-membership` |
+| `example-fetch-by-similarity.md` | `fetch-by-similarity/`: Chebyshev threshold comparison, slot replication, running sums, and payload extraction as shared functions in `server.niob` (~590 lines of `.niob`); `harness/run.py` generates the dataset, orchestrates the pipeline, and verifies the extracted payloads against a cleartext reference. Run with `make test-fetch` |
+| `example-network-intrusion-detection.md` | `fhe-NetworkMonitor/`: the autoencoder ensemble and anomaly detector as shared functions in `server.niob` with Chebyshev-approximated sigmoid/tanh; the binary KitNET model loader is generated from the `KitNETModel` struct declaration; feature-major packing is one ciphertext per feature column. `make test-nid` runs against generated stub model/assets |
+
+For set membership, each design decision in `example-set-membership.md` maps to a
+code location:
+
+| Design decision (this document) | DSL code |
+|---|---|
+| Name/Soundex encoding (Layer 1) | `harness/encode_names.py` — plaintext preprocessing, outside the circuit |
+| Column-major packing (Layer 2) | `client.niob` `encrypt_query` — one ciphertext per character position via `qmat[0..n_slots, pos]` column slices |
+| Squared distance + iterated squaring (Layer 3) | `server.niob` `compute` — `diff * diff` accumulation, `1 - acc/C`, K-round squaring loop |
+| Slot aggregation (Layer 3) | `ct_t \|> slot_sum(inst.n_slots)` |
+| Depth budget 2 + K | `Instance.depth` per profile + `scheme.override(depth: inst.depth)` |
+| Exact vs. Soundex profiles | `Profile` enum: Exact (L=20, K=16, depth 18), Soundex (L=4, K=14, depth 16) |
+| Four-program protocol (Layer 4) | `@stage` functions: `key_generation`, `encrypt_query`, `compute`, `decrypt_verify` |
 
 ## Pitfalls specific to the DSL (current state)
 
@@ -223,8 +329,7 @@ implementations — read the design reference and the DSL code side by side:
    hides the extension and silently falls back to the **binary** reader, so a text
    file is read as garbage doubles that still run and serialize cleanly (a silent
    wrong answer, not a crash). Pass a literal `.txt`/`.csv` argument, or ship the
-   matrix as binary `.bin` so the binary reader is correct. This bit a build; treat
-   it as a hard rule until the reader inspects the runtime extension.
+   matrix as binary `.bin` so the binary reader is correct. Treat it as a hard rule.
 
 ## What still requires raw OpenFHE
 
@@ -239,7 +344,7 @@ that it is a snapshot the build regenerates from the `.niob` sources with the im
 
 - **BFV / BGV** — the codegen targets CKKS only.
 - **Transciphering** (Stage 5 output-integrity dual output) — no DSL
-  construct yet; implementable via `extern_call` to hand-written C++ if the
+  construct; implementable via `extern_call` to hand-written C++ if the
   rest of the app fits the DSL.
 - **Threshold / multi-party keys**, **bootstrapping**, **interactive
   multi-round protocols** — not expressible; the DSL's model is

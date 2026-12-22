@@ -22,8 +22,8 @@ site, two provisioning modes, either of which can be named explicitly:
   mounted at `/work` (and `~/.fog` when present, so the Fog path sees the API key).
   Nothing but Docker is needed on the host. Select it with `--container`.
 - **Local mode.** The command runs directly on the host against a built
-  niobium-client checkout, which supplies the toolchain, the `fog` CLI, and the `nbc`
-  compiler, so no Docker is involved. Select it with `--local`, and point
+  niobium-client checkout, which supplies the toolchain and the `fog` CLI, so no
+  Docker is involved. Select it with `--local`, and point
   `NIOBIUM_CLIENT_DIR` at the checkout. See `references/environment-setup.md` Path B
   for how to produce it.
 
@@ -89,9 +89,8 @@ ENVFWD=(); for v in RING_DIM RINGCHK RECORD NREC N_ENC FOG_TARGET; do [ -n "${!v
 exec docker run --rm -v "$PWD":/work -w /work ${FOG[@]+"${FOG[@]}"} ${ENVFWD[@]+"${ENVFWD[@]}"} "$IMAGE" bash -c "$*"
 ```
 
-In local mode the app runs in place, so the `fog` CLI and `nbc` must already be on
-`PATH` (Path B installs `fog` to `~/.local/bin` and invokes `nbc` from the
-checkout). In container mode they ship in the image. Host env knobs
+In local mode the app runs in place, so the `fog` CLI must already be on `PATH`
+(Path B installs it to `~/.local/bin`). In container mode it ships in the image. Host env knobs
 (`RING_DIM`/`RINGCHK`/`RECORD`/`NREC`/`N_ENC`/`FOG_TARGET`) reach the program in both modes:
 local mode inherits the shell env, and container mode forwards them with `-e` (an
 app-specific knob not in that list must be set inside the quoted command,
@@ -334,50 +333,6 @@ Choose per-record only when the design genuinely encrypts one record at a time
 (e.g. independent encryptors, or a per-record request/response shape); the batched
 form is the default for the single-encryptor full-book case.
 
-### On the DSL path
-
-The skeleton above uses the OpenFHE-path binary interface
-(`"$BUILD/<app>_keygen" "$CLIENT"`). Generated DSL binaries differ; keep the
-skeleton's structure (the four modes, the two homes, the negative test, the
-reporting order) and change:
-
-- **Binary interface: a profile index plus the working directory, not a home
-  argument.** Each generated `@stage("name")` binary takes the profile index as
-  `argv[1]` and reads/writes relative to the current directory (`root()` is the
-  process CWD). Provision each home and `cd` into it before running the stage:
-  `(cd "$SERVER" && "$BUILD/<stage-name>" "$PROFILE")`, with `BUILD=nb_out/build`.
-  The binaries are named for their `@stage`s (`key_generation`, `encrypt_...`, the
-  server-compute stage, `decrypt_...`), not
-  `<app>_keygen`/`_encrypt`/`_server`/`_decrypt`.
-- **Sim modes need two server invocations; `--cpu` also records a trace.** The
-  generated `@hardware` server replays only on a cache-valid run: a first `--sim` /
-  `--sim-full` invocation records the trace and stops, serializing a placeholder, and
-  only a second invocation calls `replay()` and reconstructs the real values. Clear
-  the trace cache once at the top, then invoke the server **twice** for the sim modes
-  (a single invocation decrypts garbage). `--cpu` computes real math in one pass but
-  still records, so a `<stage>_workload_*` dir and a `.fhetch` file appear under
-  `--cpu` too — cover them in `.gitignore` and the Makefile `clean`.
-- **Negative test: assert key absence, don't expect the server to refuse.** The
-  generated `@server` binary has no runtime secret-key guard (the compile-time
-  `@server` / `SecretKey` split is the guarantee), so `run_test` asserts there is no
-  `sk.bin` in the server home before launching, rather than planting one and
-  expecting a nonzero exit.
-- **Server key set and local-replay routing.** Provision `cc`/`pk`/`mk`/`rk` into
-  the server home: the generated `@server` hard-requires `rk.bin`
-  (EvalSum/automorphism keys) and aborts with "Failed to load EvalAutomorphism key"
-  without it, even for a rotation-free circuit (the non-minimal-keygen pitfall in
-  `implementing-with-nb-dsl.md`). Local `--sim`/`--sim-full` replay is routed by
-  `NBCC_FHETCH_DRIVER`
-  (`$NIOBIUM_CLIENT_DIR/vendor/niobium-fhetch/build/tests/fhetch_driver/fhetch_driver`)
-  plus `LD_LIBRARY_PATH` (and `DYLD_LIBRARY_PATH` on macOS).
-- **Small-ring local testing.** The `@hardware` record path enforces the N = 2^16
-  hardware floor and aborts a deliberately small local ring ("Ring dimension … not
-  compatible with Niobium Hardware") unless `--no-ring-dim-check` is passed to the
-  stage binary — forward `$RINGCHK` to the DSL server for local `--cpu`/`--sim` as
-  the OpenFHE skeleton does. Set the small ring itself via a `ring_dim` field on the
-  `Instance` struct (a literal `ring_dim` in the `scheme` block fixes it for all
-  profiles; `scheme.override(ring_dim:)` is a no-op).
-
 ## Makefile
 
 A `clean` target that removes everything a build or a run regenerates: the
@@ -392,8 +347,7 @@ these paths in sync with the `.gitignore` below.
 Ship a `.gitignore` with the application, so a fresh clone carries the sources and
 nothing a build or a run regenerates. It covers everything `clean` removes plus local
 tooling that must never be committed. The fixed lines are the same for every
-application; add this application's own trace and profile directory names by hand, and
-match the build tree to the implementation path. This is a required deliverable, not an
+application; add this application's own trace and profile directory names by hand. This is a required deliverable, not an
 afterthought: without it the run artifacts (per-run homes full of keys and ciphertexts,
 trace directories) show up as untracked and get committed by accident.
 
@@ -407,10 +361,8 @@ numbers forward; a run does not write to them.
 
 ```gitignore
 # Generated by the Niobium FHE Application Design AI Assistant (FHEanna).
-# Build tree (OpenFHE path)
+# Build tree
 /build/
-# Build tree (DSL path: keep the generated nb_out sources, ignore its build/)
-/nb_out/build/
 # Per-run homes provisioned by run_test.sh and the two-process demo (keys, ciphertexts).
 # Directory-only glob: covers every run mode, and cannot match run_test.sh.
 /run_*/
@@ -434,9 +386,7 @@ __pycache__/
 Build once, then validate locally on CPU, both through the wrapper. `NC` is the
 built niobium-client: `/opt/niobium-client` inside the image, or the local checkout
 in `NIOBIUM_CLIENT_DIR` (the default covers the image, and the layout under it is
-identical either way). The build command depends on the implementation path.
-
-**OpenFHE path** — the app's own `CMakeLists.txt` finds the SDK with
+identical either way). The app's own `CMakeLists.txt` finds the SDK with
 `find_package(NiobiumFhetch)` off `CMAKE_PREFIX_PATH`:
 
 ```bash
@@ -447,24 +397,14 @@ NC="${NIOBIUM_CLIENT_DIR:-/opt/niobium-client}"
 ./run.sh "./run_test.sh --cpu"
 ```
 
-**DSL path** — build the generated `nb_out/` project, which locates the SDK via
-`NIOBIUM_CLIENT_ROOT` (it does not use `find_package` / `CMAKE_PREFIX_PATH`):
-
-```bash
-NC="${NIOBIUM_CLIENT_DIR:-/opt/niobium-client}"
-./run.sh "cmake -S nb_out -B nb_out/build -DNIOBIUM_CLIENT_ROOT='$NC' \
-    && cmake --build nb_out/build -j"
-./run.sh "./run_test.sh --cpu"
-```
-
 ## Documenting the run in the README
 
 The application ships a run README that takes a newcomer from a fresh clone to a
 run and back to a clean tree. It assumes the FHE-dev image (Docker on the host)
 by default, or a local niobium-client build when the app was set up that way. Order it so the usage reads
 end to end: obtain the image, run, tear down. Keep it about the application, not the
-toolchain: per the attribution rule in SKILL.md, name the image, the `nb` DSL,
-OpenFHE, or the Fog only where it helps a reader run, modify, or debug the app, not
+toolchain: per the attribution rule in SKILL.md, name the image, OpenFHE, or the
+Fog only where it helps a reader run, modify, or debug the app, not
 as description or promotion. Beyond whatever the user asked for, it always includes:
 
 - **Obtain the build-and-run environment.** Either the FHE-dev image (pull the
@@ -485,11 +425,6 @@ as description or promotion. Beyond whatever the user asked for, it always inclu
   party that computes on it), not as abstract roles.
 - **Regenerate any non-committed inputs.** The command(s) that rebuild anything not
   committed under `data/`.
-- **DSL path: the generated `nb_out/`.** When the app is built with the `nb` DSL, note
-  in the README that the committed `nb_out/` is a readable snapshot of the `nbc` output
-  and is not pinned to a container version: the build regenerates it from the `.niob`
-  sources with the image's `nbc`, so a change under `nb_out/` after a build is expected
-  toolchain drift, and the `.niob` sources are the source of truth.
 - **Run targets, led by the Fog.** A bare `run_test.sh` targets the Niobium Fog and
   is the default. List it **first** as the lead run command in the README (both
   where the run steps are given and in the run-modes table), with `--cpu` and
@@ -506,8 +441,7 @@ as description or promotion. Beyond whatever the user asked for, it always inclu
   quantization into the polynomial row.
 - **Cleanup.** A `make clean` command that removes the build tree and every per-run
   artifact. State that `clean` matches run homes with the directory-only glob
-  `run_*/`, so it cannot delete `run_test.sh`. The committed inputs under `data/` (and, on the
-  DSL path, the `.niob` sources and the generated `nb_out/`) survive, so a later run
+  `run_*/`, so it cannot delete `run_test.sh`. The committed inputs under `data/` survive, so a later run
   does not regenerate them. The same artifacts are ignored by the `.gitignore` the app
   ships, so a run leaves the working tree clean.
 
