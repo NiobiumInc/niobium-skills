@@ -1,0 +1,11 @@
+# Code owners are requested for review automatically on every pull request
+# that touches their paths. With the "Require review from code owners" rule
+# on the default branch, a pull request cannot merge until a code owner for
+# every changed path has approved it.
+#
+# Owners must have write access. Pull requests opened by the sole owner of a
+# path need a second owner or a bypass actor to approve.
+
+# The FHE application design skill (Azimuth) and the manifest that carries its version.
+/skills/fhe-application-design/   @davearcher
+/.claude-plugin/marketplace.json  @davearcher
