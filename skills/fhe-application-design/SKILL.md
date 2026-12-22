@@ -1610,11 +1610,17 @@ are. Use these formulas (assuming 64-bit RNS limbs):
   polynomials, each with N coefficients represented in RNS with (L + 1)
   limbs. Example: N = 65536, L = 12 → 2 × 65536 × 13 × 8 ≈ 13.6 MB.
 - *Public key*: same size as one ciphertext at the maximum level.
-- *Relinearization key*: roughly dnum × 2 × N × (L + 1) × 8 bytes, where
-  dnum is the number of key-switching digits (typically 2–3 in OpenFHE).
+- *Relinearization key*: roughly dnum × 2 × N × (L + 1 + p) × 8 bytes, where
+  dnum is the number of key-switching digits (typically 2–3 in OpenFHE) and
+  p is the number of special primes from the logQP formula above. Leaving
+  out p reads about 25% low (depth 12, dnum 3: 3 × (13 + 4) MiB = 51 MiB
+  measured, not 39).
 - *Each rotation key*: same size as a relinearization key. If the circuit
   needs K distinct rotation amounts, the total rotation key material is
-  K × (size of one rotation key). This often dominates total key size.
+  K × (size of one rotation key). This often dominates total key size. When
+  it is over the setup budget, a smaller key set with rotations composed
+  from it trades key upload for extra rotations per run, often at a few
+  percent of server time (Stage 11, A6).
 - *Secret key*: N × 8 bytes (small, held only by the decryptor).
 
 **Minimize ciphertext level.** Ciphertext size scales linearly with (L + 1).
@@ -2271,7 +2277,13 @@ any of them.
   late ciphertexts, shipping just the towers that key switch reads (about 8×
   on such keys), sized from the ciphertext's width at the moment of the
   switch and audited by the server, since a key trimmed one tower too far
-  decrypts to noise without an error.
+  decrypts to noise without an error; and a **smaller rotation key set**
+  (A6), where the client generates keys for a few amounts (powers of two plus
+  the circuit's frequent backward shifts) and the server composes every other
+  shift from them, chosen as the set with the fewest extra rotations per run
+  whose upload fits the budget (the rotation counts come from the slot-level
+  simulation; one app went from 125 keys and 4.06 GB to 17 keys and 0.55 GB
+  for 6% more rotations), with no build and smaller server key memory too.
 - **Per-request upload (the recurring cost).** In order from free to
   project-sized: **level-match the inputs** to the first segment's starting
   level instead of encrypting fresh (free, and large in bootstrapped designs);
